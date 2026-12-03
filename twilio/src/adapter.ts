@@ -251,14 +251,19 @@ const assertMessage = (
 
 export const createTwilioAdapter = (
   options: CreateTwilioAdapterOptions,
-): MessagingAdapter => {
+): MessagingAdapter & { isFailoverEligible(error: unknown): boolean } => {
   assertConfiguration(options);
+  const confirmedDeclines = new WeakSet<object>();
 
   return {
     ...(options.capabilities === undefined
       ? {}
       : { capabilities: options.capabilities }),
     name: "twilio",
+    isFailoverEligible: (error) =>
+      typeof error === "object" &&
+      error !== null &&
+      confirmedDeclines.has(error),
     send: async (message) => {
       assertMessage(message, options);
       const tenant =
@@ -366,7 +371,12 @@ export const createTwilioAdapter = (
       }
       if (claim?.disposition === "completed") {
         if (claim.outcome.kind === "provider-error") {
-          throw new TwilioSendError(claim.outcome.code, claim.outcome.message);
+          const error = new TwilioSendError(
+            claim.outcome.code,
+            claim.outcome.message,
+          );
+          if (claim.outcome.declined) confirmedDeclines.add(error);
+          throw error;
         }
         return claim.outcome.result;
       }
@@ -397,6 +407,23 @@ export const createTwilioAdapter = (
       try {
         response = await client.messages.create(params);
       } catch (error) {
+        if (
+          error &&
+          typeof error === "object" &&
+          "status" in error &&
+          error.status === 429 &&
+          "code" in error &&
+          error.code === 20429
+        ) {
+          if (scope !== undefined && claimToken !== undefined)
+            await options.idempotencyStore!.complete(scope, claimToken, {
+              kind: "provider-error",
+              code: 20429,
+              declined: true,
+            });
+          confirmedDeclines.add(error);
+          throw error;
+        }
         if (scope !== undefined && claimToken !== undefined) {
           await options
             .idempotencyStore!.markIndeterminate(scope, claimToken)

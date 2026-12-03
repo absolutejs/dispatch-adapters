@@ -402,3 +402,20 @@ describe("createTwilioAdapter", () => {
     ).rejects.toBeInstanceOf(TwilioSendError);
   });
 });
+
+test("only confirmed rate-limit refusals from Twilio qualify for provider failover", async () => {
+  const mock = makeMockTwilio(),
+    adapter = createAdapter(mock.client);
+  const refusal = Object.assign(new Error("rate limit"), {
+    code: 20429,
+    status: 429,
+  });
+  mock.failWith(refusal);
+  expect(adapter.isFailoverEligible(refusal)).toBe(false);
+  await expect(adapter.send(textMessage("hello"))).rejects.toBe(refusal);
+  expect(adapter.isFailoverEligible(refusal)).toBe(true);
+  const timeout = new Error("timeout");
+  mock.failWith(timeout);
+  await expect(adapter.send(textMessage("hello"))).rejects.toBe(timeout);
+  expect(adapter.isFailoverEligible(timeout)).toBe(false);
+});

@@ -18,6 +18,7 @@ Provider implementations for `@absolutejs/dispatch`, covering email, push notifi
 - `@absolutejs/dispatch-aws-end-user-messaging`
 - `@absolutejs/dispatch-infobip`
 - `@absolutejs/dispatch-sinch`
+- [`@absolutejs/dispatch-smsboosting`](./smsboosting)
 - `@absolutejs/dispatch-telnyx`
 - `@absolutejs/dispatch-twilio`
 - `@absolutejs/dispatch-vonage`

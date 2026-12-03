@@ -9,7 +9,7 @@ export type TwilioIdempotencyScope = {
 };
 
 export type TwilioIdempotencyOutcome =
-  | { kind: "provider-error"; code: number; message?: string }
+  | { kind: "provider-error"; code: number; message?: string; declined?: true }
   | { kind: "success"; result: MessagingDispatchResult };
 
 export type TwilioIdempotencyClaim =

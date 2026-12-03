@@ -240,3 +240,9 @@ opt-out testing. Its scope is always `operational-not-legal-certification`.
 ## License
 
 [Apache 2.0](../LICENSE).
+
+### Cross-provider failover
+
+With a Dispatch version that supports `messagingFailover`, this adapter recognizes a rejected create request carrying HTTP 429 and Twilio error 20429 as eligible for a backup provider. Timeouts and delivery events do not trigger a second submission. This works independently of Twilio's RCS-to-SMS fallback.
+
+[Twilio error 20429](https://www.twilio.com/docs/api/errors/20429)

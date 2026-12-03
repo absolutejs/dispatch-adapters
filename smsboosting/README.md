@@ -1,0 +1,36 @@
+# @absolutejs/dispatch-smsboosting
+
+Use SMSBoosting as an SMS provider for AbsoluteJS Dispatch. Configure the HTTPS API base URL issued for your gateway account. The public reference shows an IP and port. Confirm the production URL, account authentication mode and gateway time zone with SMSBoosting before sending live traffic.
+
+```ts
+import { createDispatcher } from "@absolutejs/dispatch";
+import { createSmsBoostingAdapter } from "@absolutejs/dispatch-smsboosting";
+
+const messaging = createSmsBoostingAdapter({
+  baseUrl: process.env.SMSBOOSTING_BASE_URL!,
+  account: process.env.SMSBOOSTING_ACCOUNT!,
+  password: process.env.SMSBOOSTING_PASSWORD!,
+  defaultSender: "ACME",
+});
+const dispatch = createDispatcher({ messaging });
+const receipt = await dispatch.messaging({
+  to: { transport: "sms", address: "+12025550100" },
+  content: { kind: "text", text: "Your order is ready." },
+});
+```
+
+The adapter accepts one E.164 recipient per send and preserves the provider's tracking ID as a string. Keyed sends require an `IdempotentOperationStore<SmsBoostingOutcome>` from `@absolutejs/reliability`. Use its PostgreSQL implementation across processes. Uncertain submissions stop for reconciliation. Insufficient gateway credit is eligible for Dispatch provider failover. Content restrictions, ambiguous responses and transport errors stop the send.
+
+For native scheduling set `schedulingTimeZone` to the gateway's IANA time zone and supply an ISO timestamp with an explicit offset. Schedule consent-scoped work in your application so consent can be evaluated at send time.
+
+## Gateway operations
+
+`createSmsBoostingClient(options)` exposes `sendBatch(messages)` for up to 10,000 submissions with per-recipient accepted IDs and a failure count, `getBalance()`, `getReports(ids)` for up to 200 tracking IDs, `receive(startTime?)` for inbound messages, and `createJob(input)` for bulk or recurring jobs. Polling inbound messages consumes them on the gateway. Persist returned messages promptly and deduplicate by account and ID. Reports retain the raw status because the gateway documents distinct submission and delivery modes.
+
+Sends use JSON POST. The documented read endpoints require authenticated GET, so redact request URLs in proxy and application logs. For accounts configured for signed requests, provide `signing.key` and an atomic, monotonically increasing `signing.nextSequence` shared across workers. Configure approved senders in the gateway account.
+
+## Report callbacks
+
+Mount `createSmsBoostingReportHandler({ account, inbox, verify })` on a PUT route and configure its URL in the gateway. Supply an account-specific durable webhook inbox from `@absolutejs/reliability` and authenticate the callback in `verify` using the mechanism agreed with your gateway. The public protocol specifies no callback signature. Run `drainSmsBoostingReports({ inbox, onEvent })` in a worker. Successful submission reports map to `sent`. Consumers should process normalized event IDs idempotently.
+
+[SMSBoosting gateway reference](https://smsboosting.com/api-support/)

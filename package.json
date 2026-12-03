@@ -17,6 +17,7 @@
 		"push-postgres",
 		"resend",
 		"sinch",
+		"smsboosting",
 		"telnyx",
 		"twilio",
 		"vonage"
