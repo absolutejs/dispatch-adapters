@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-twilio",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Production Twilio SMS, MMS, RCS, and WhatsApp for @absolutejs/dispatch with consent enforcement, signed webhooks, registration automation, and readiness checks.",
   "repository": {
     "type": "git",
