@@ -29,7 +29,7 @@
   "scripts": {
     "build": "rm -rf dist && bun build src/index.ts src/manifest.ts --outdir dist --sourcemap --target=bun --external @absolutejs/dispatch --external '@absolutejs/dispatch/*' --external @absolutejs/manifest --external @absolutejs/reliability --external @sinclair/typebox && tsc --project tsconfig.build.json && absolute-manifest emit",
     "test": "bun test",
-    "typecheck": "bun check",
+    "typecheck": "npx --yes --package=bun@1.4.5 -- bun check",
     "format": "prettier --write \"./**/*.{ts,json,md}\"",
     "verify-package": "absolute-manifest verify-package",
     "check:package": "bun run typecheck && bun test && bun run build && bun run verify-package",
