@@ -263,6 +263,23 @@
         "@absolutejs/compliance",
       ],
     },
+    "whatsapp-cloud": {
+      "name": "@absolutejs/dispatch-whatsapp-cloud",
+      "version": "0.1.0",
+      "dependencies": {
+        "@absolutejs/manifest": "0.9.0",
+        "@sinclair/typebox": "^0.34.0",
+      },
+      "devDependencies": {
+        "@absolutejs/dispatch": "0.9.1",
+        "@types/bun": "1.3.14",
+        "prettier": "3.8.1",
+        "typescript": "5.9.3",
+      },
+      "peerDependencies": {
+        "@absolutejs/dispatch": ">=0.9.1 <0.10",
+      },
+    },
   },
   "packages": {
     "@absolutejs/agent-runtime": ["@absolutejs/agent-runtime@0.2.1", "", { "dependencies": { "@absolutejs/manifest": "^0.3.0", "@sinclair/typebox": "^0.34.0" } }, "sha512-t8Ka2t8Kff/vQK+gfevw96ydCAvmYNOur3yIte1L1H+4aaA8td9pjwgGFhss4XbOjqIIg8HNWk6YjbTb9NARZA=="],
@@ -294,6 +311,8 @@
     "@absolutejs/dispatch-twilio": ["@absolutejs/dispatch-twilio@workspace:twilio"],
 
     "@absolutejs/dispatch-vonage": ["@absolutejs/dispatch-vonage@workspace:vonage"],
+
+    "@absolutejs/dispatch-whatsapp-cloud": ["@absolutejs/dispatch-whatsapp-cloud@workspace:whatsapp-cloud"],
 
     "@absolutejs/execution": ["@absolutejs/execution@0.14.6", "", { "dependencies": { "@absolutejs/manifest": "^0.7.1", "@sinclair/typebox": "^0.34.0" }, "peerDependencies": { "@absolutejs/agent-runtime": ">=0.2.1 <0.3.0", "drizzle-orm": ">=1.0.0-rc.4 <2" } }, "sha512-gLrCogPpeG9A6qKmbEKPezy6AvRwmV2r7Gr8ITbuOfLfGOgwo5MYj7ZmKyeFf5hof1vngUROqV6NLYQSXH5lqQ=="],
 

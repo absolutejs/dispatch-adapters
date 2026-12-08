@@ -1,0 +1,72 @@
+{
+  "name": "@absolutejs/dispatch-whatsapp-cloud",
+  "version": "0.1.0",
+  "description": "Direct Meta WhatsApp Cloud API messaging adapter and signed webhook decoder for AbsoluteJS Dispatch.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/absolutejs/dispatch-adapters.git",
+    "directory": "whatsapp-cloud"
+  },
+  "homepage": "https://github.com/absolutejs/dispatch-adapters/tree/main/whatsapp-cloud",
+  "bugs": {
+    "url": "https://github.com/absolutejs/dispatch-adapters/issues"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Alex Kahn",
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "dispatch",
+    "whatsapp",
+    "meta",
+    "absolutejs"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && bun build src/index.ts src/manifest.ts --outdir dist --sourcemap --target=bun --external @absolutejs/dispatch --external '@absolutejs/dispatch/*' --external @absolutejs/manifest --external @absolutejs/reliability --external @sinclair/typebox && tsc --project tsconfig.build.json && absolute-manifest emit",
+    "test": "bun test",
+    "typecheck": "bun check",
+    "format": "prettier --write \"./**/*.{ts,json,md}\"",
+    "verify-package": "absolute-manifest verify-package",
+    "check:package": "bun run typecheck && bun test && bun run build && bun run verify-package",
+    "release": "bun run check:package && npm publish --access public"
+  },
+  "peerDependencies": {
+    "@absolutejs/dispatch": ">=0.9.1 <0.10"
+  },
+  "dependencies": {
+    "@absolutejs/manifest": "0.9.0",
+    "@sinclair/typebox": "^0.34.0"
+  },
+  "devDependencies": {
+    "@absolutejs/dispatch": "0.9.1",
+    "@types/bun": "1.3.14",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./manifest": {
+      "types": "./dist/manifest.d.ts",
+      "import": "./dist/manifest.js",
+      "default": "./dist/manifest.js"
+    },
+    "./manifest.json": "./dist/manifest.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "absolutejs": {
+    "manifestContract": 2
+  }
+}

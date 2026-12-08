@@ -22,6 +22,7 @@ Provider implementations for `@absolutejs/dispatch`, covering email, push notifi
 - `@absolutejs/dispatch-telnyx`
 - `@absolutejs/dispatch-twilio`
 - `@absolutejs/dispatch-vonage`
+- [`@absolutejs/dispatch-whatsapp-cloud`](./whatsapp-cloud) for direct Meta Cloud API messaging
 
 ## Installation
 

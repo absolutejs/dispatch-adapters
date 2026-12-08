@@ -20,6 +20,7 @@
 		"smsboosting",
 		"telnyx",
 		"twilio",
-		"vonage"
+		"vonage",
+		"whatsapp-cloud"
 	]
 }
