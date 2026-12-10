@@ -1,5 +1,5 @@
 import { defineImplementation, defineManifest } from "@absolutejs/manifest";
-import { Type } from "@sinclair/typebox";
+import { Type } from "typebox";
 import type { CreateTelnyxAdapterOptions } from "./adapter";
 
 export const manifest = defineManifest<CreateTelnyxAdapterOptions>()({

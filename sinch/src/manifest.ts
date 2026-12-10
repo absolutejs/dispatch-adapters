@@ -1,5 +1,5 @@
 import { defineImplementation, defineManifest } from "@absolutejs/manifest";
-import { Type } from "@sinclair/typebox";
+import { Type } from "typebox";
 
 type SinchManifestSettings = {
   conversationRegion: "br" | "eu" | "us";
