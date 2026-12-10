@@ -124,14 +124,15 @@
     },
     "resend": {
       "name": "@absolutejs/dispatch-resend",
-      "version": "0.7.1",
+      "version": "0.7.2",
       "dependencies": {
-        "@absolutejs/manifest": "0.9.0",
-        "@sinclair/typebox": "^0.34.0",
+        "@absolutejs/manifest": "^0.10.0",
+        "typebox": "^1.4.8",
       },
       "devDependencies": {
-        "@absolutejs/dispatch": "0.9.1",
-        "@absolutejs/execution": "0.14.6",
+        "@absolutejs/changelog": "^0.10.0",
+        "@absolutejs/dispatch": "0.9.4",
+        "@absolutejs/execution": "0.14.15",
         "@types/bun": "1.3.14",
         "prettier": "3.5.3",
         "resend": "6.18.0",
@@ -139,14 +140,14 @@
         "typescript": "5.8.3",
       },
       "peerDependencies": {
-        "@absolutejs/dispatch": ">=0.7.0 <0.10",
-        "@absolutejs/execution": ">=0.14.6 <0.15",
+        "@absolutejs/dispatch": ">=0.7.0 <0.10.0",
+        "@absolutejs/execution": ">=0.14.6 <0.15.0",
         "resend": ">=6.18.0 <7",
       },
     },
     "sinch": {
       "name": "@absolutejs/dispatch-sinch",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "@absolutejs/reliability": "^0.1.2",
@@ -193,7 +194,7 @@
     },
     "telnyx": {
       "name": "@absolutejs/dispatch-telnyx",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "@absolutejs/reliability": "^0.1.2",
@@ -221,7 +222,7 @@
     },
     "twilio": {
       "name": "@absolutejs/dispatch-twilio",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -248,7 +249,7 @@
     },
     "vonage": {
       "name": "@absolutejs/dispatch-vonage",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "@absolutejs/reliability": "^0.1.2",
@@ -328,7 +329,7 @@
 
     "@absolutejs/dispatch-whatsapp-cloud": ["@absolutejs/dispatch-whatsapp-cloud@workspace:whatsapp-cloud"],
 
-    "@absolutejs/execution": ["@absolutejs/execution@0.14.6", "", { "dependencies": { "@absolutejs/manifest": "^0.7.1", "@sinclair/typebox": "^0.34.0" }, "peerDependencies": { "@absolutejs/agent-runtime": ">=0.2.1 <0.3.0", "drizzle-orm": ">=1.0.0-rc.4 <2" } }, "sha512-gLrCogPpeG9A6qKmbEKPezy6AvRwmV2r7Gr8ITbuOfLfGOgwo5MYj7ZmKyeFf5hof1vngUROqV6NLYQSXH5lqQ=="],
+    "@absolutejs/execution": ["@absolutejs/execution@0.14.15", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" }, "peerDependencies": { "@absolutejs/agent-runtime": ">=0.2.1 <0.3.0", "drizzle-orm": ">=1.0.0-rc.4 <2" } }, "sha512-F/6gkt3xnaEENB52zGjrCo+MiBJiU82YbJWyQaF4TSRP5VsRCqyywY5hswl9R9leerPYTJSZ7igDqEJochn1UA=="],
 
     "@absolutejs/manifest": ["@absolutejs/manifest@0.10.0", "", { "peerDependencies": { "typebox": ">=1.3.0 <2" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-aBzi7PPFfEl51DdJfB2XXT5KHBiLlB0KeNHsU68XnfeqZmjOtFdxlcxYjbGep94sDTCgAbapNLCT+D4azDL5Eg=="],
 
@@ -660,17 +661,11 @@
 
     "@absolutejs/dispatch-postmark/typescript": ["typescript@5.8.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-p1diW6TqL9L07nNxvRMM7hMMw4c5XOo/1ibL4aAIGmSAt9slTE1Xgw5KWuof2uTOvCg9BY7ZRi+GaF+7sfgPeQ=="],
 
-    "@absolutejs/dispatch-resend/@absolutejs/dispatch": ["@absolutejs/dispatch@0.9.1", "", { "dependencies": { "@absolutejs/manifest": "^0.9.0", "@absolutejs/telemetry": ">=0.2.0 <0.4.0", "@sinclair/typebox": "^0.34.0" }, "peerDependencies": { "@absolutejs/audit": ">= 0.0.1" }, "optionalPeers": ["@absolutejs/audit"] }, "sha512-ZVOtXtl8EVyB5egprMn3xUCwhmYbcGl0sFIjMY5pzvc4ZFqEY2yJB91+3Os3MyxQ9esnHY+uKrXI5ysM172eqw=="],
-
-    "@absolutejs/dispatch-resend/@absolutejs/manifest": ["@absolutejs/manifest@0.9.0", "", { "peerDependencies": { "@sinclair/typebox": ">=0.34.0 <0.35.0" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-naNDdwNoWQgJ3HuFbAu1UcOVR7SGpLBJz/seO8MMX32vrxk6esgzY7OB1CL8YDOegtI/EqQfcvnulnP66A9aGg=="],
-
     "@absolutejs/dispatch-resend/prettier": ["prettier@3.5.3", "", { "bin": { "prettier": "bin/prettier.cjs" } }, "sha512-QQtaxnoDJeAkDvDKWCLiwIXkTgRhwYDEQCghU9Z6q03iyek/rxRh/2lC3HB7P8sWT2xC/y5JDctPLBIGzHKbhw=="],
 
     "@absolutejs/dispatch-resend/typescript": ["typescript@5.8.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-p1diW6TqL9L07nNxvRMM7hMMw4c5XOo/1ibL4aAIGmSAt9slTE1Xgw5KWuof2uTOvCg9BY7ZRi+GaF+7sfgPeQ=="],
 
     "@absolutejs/dispatch-twilio/typescript": ["typescript@5.8.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-p1diW6TqL9L07nNxvRMM7hMMw4c5XOo/1ibL4aAIGmSAt9slTE1Xgw5KWuof2uTOvCg9BY7ZRi+GaF+7sfgPeQ=="],
-
-    "@absolutejs/execution/@absolutejs/manifest": ["@absolutejs/manifest@0.7.2", "", { "peerDependencies": { "@sinclair/typebox": ">=0.34.0 <0.35.0" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-NSVzC4yHbH+n+WCNdWYrpbc+3k5rOfO4X85Ku9VCP8teRaa2VEibp29Cyvg9rQARUGaQjGGTz+l+APqM0+odxg=="],
 
     "@sinch/sdk-client/form-data": ["form-data@4.0.6", "", { "dependencies": { "asynckit": "^0.4.0", "combined-stream": "^1.0.8", "es-set-tostringtag": "^2.1.0", "hasown": "^2.0.4", "mime-types": "^2.1.35" } }, "sha512-vKatAh4SlVfgbv+YtmhiRjhEMJsYpsG1Y2rMQtR+SVSbytsSD1YGzDIcrAJmdFec88u/+VoGmxnl+80gL1tRCQ=="],
 
