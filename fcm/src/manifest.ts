@@ -1,5 +1,5 @@
 import { defineImplementation, defineManifest } from "@absolutejs/manifest";
-import { Type } from "@sinclair/typebox";
+import { Type } from "typebox";
 import type { CreateFcmAdapterOptions } from "./index";
 
 export const manifest = defineManifest<CreateFcmAdapterOptions>()({
