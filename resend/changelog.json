@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "changed",
+					"summary": "Declare adapter configuration checks for AbsoluteJS Doctor.",
+					"symbols": [
+						"manifest"
+					]
+				}
+			],
+			"date": "2026-12-17",
+			"version": "0.8.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "breaking",
 					"migration": {
 						"instruction": "Upgrade @absolutejs/execution to 0.15.0 alongside this release.",

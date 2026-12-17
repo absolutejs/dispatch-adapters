@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-fcm",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Firebase Cloud Messaging HTTP v1 PushAdapter for @absolutejs/dispatch with ADC and short-lived OAuth token support.",
   "repository": {
     "type": "git",
@@ -70,7 +70,29 @@
     "dist"
   ],
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorWiring": {
+      "contract": 1,
+      "checkEnvironment": true,
+      "self": [
+        {
+          "name": "createFcmAdapter",
+          "path": ".",
+          "strings": [
+            "projectId"
+          ],
+          "optionalStrings": [
+            "origin"
+          ],
+          "httpUrls": [
+            "origin"
+          ],
+          "optionalCallbacks": [
+            "fetch"
+          ]
+        }
+      ]
+    }
   },
   "dependencies": {
     "@absolutejs/manifest": "^0.10.0",

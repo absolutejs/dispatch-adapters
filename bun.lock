@@ -7,7 +7,7 @@
     },
     "apns": {
       "name": "@absolutejs/dispatch-apns",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -25,10 +25,10 @@
     },
     "aws-end-user-messaging": {
       "name": "@absolutejs/dispatch-aws-end-user-messaging",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
-        "@absolutejs/reliability": "^0.1.2",
+        "@absolutejs/reliability": "^0.1.3",
         "@aws-sdk/client-pinpoint-sms-voice-v2": "3.1101.0",
         "@aws-sdk/client-socialmessaging": "3.1101.0",
         "typebox": "^1.4.8",
@@ -46,7 +46,7 @@
     },
     "fcm": {
       "name": "@absolutejs/dispatch-fcm",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -66,10 +66,10 @@
     },
     "infobip": {
       "name": "@absolutejs/dispatch-infobip",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
-        "@absolutejs/reliability": "^0.1.2",
+        "@absolutejs/reliability": "^0.1.3",
         "typebox": "^1.4.8",
       },
       "devDependencies": {
@@ -85,7 +85,7 @@
     },
     "postmark": {
       "name": "@absolutejs/dispatch-postmark",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -105,10 +105,10 @@
     },
     "push-postgres": {
       "name": "@absolutejs/dispatch-push-postgres",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
-        "@absolutejs/reliability": "^0.1.2",
+        "@absolutejs/reliability": "^0.1.3",
         "typebox": "^1.4.8",
       },
       "devDependencies": {
@@ -124,7 +124,7 @@
     },
     "resend": {
       "name": "@absolutejs/dispatch-resend",
-      "version": "0.7.2",
+      "version": "0.8.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -147,10 +147,10 @@
     },
     "sinch": {
       "name": "@absolutejs/dispatch-sinch",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
-        "@absolutejs/reliability": "^0.1.2",
+        "@absolutejs/reliability": "^0.1.3",
         "typebox": "^1.4.8",
       },
       "devDependencies": {
@@ -178,7 +178,7 @@
       "version": "0.1.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
-        "@absolutejs/reliability": "^0.1.2",
+        "@absolutejs/reliability": "^0.1.3",
         "typebox": "^1.4.8",
       },
       "devDependencies": {
@@ -197,7 +197,7 @@
       "version": "0.3.2",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
-        "@absolutejs/reliability": "^0.1.2",
+        "@absolutejs/reliability": "^0.1.3",
         "typebox": "^1.4.8",
       },
       "devDependencies": {
@@ -252,7 +252,7 @@
       "version": "0.2.2",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
-        "@absolutejs/reliability": "^0.1.2",
+        "@absolutejs/reliability": "^0.1.3",
         "typebox": "^1.4.8",
       },
       "devDependencies": {
@@ -333,7 +333,7 @@
 
     "@absolutejs/manifest": ["@absolutejs/manifest@0.10.0", "", { "peerDependencies": { "typebox": ">=1.3.0 <2" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-aBzi7PPFfEl51DdJfB2XXT5KHBiLlB0KeNHsU68XnfeqZmjOtFdxlcxYjbGep94sDTCgAbapNLCT+D4azDL5Eg=="],
 
-    "@absolutejs/reliability": ["@absolutejs/reliability@0.1.2", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-XAz1sfJEwN9RJkTQwEsetKMQidKHHENaIyzvNTFUqa2AzwFSXR4S8nHoQTqcQBZLF99nLLDm9HzMa0/ydQGDSA=="],
+    "@absolutejs/reliability": ["@absolutejs/reliability@0.1.3", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-LSlnPfkHxeUJqea/1I+6db7rX5Ya2ITexi5LMTgfuDwKEyW7B/fUjfi4gf2VH7Ert+nGUzQKzN/mrcKGvmOtgg=="],
 
     "@absolutejs/telemetry": ["@absolutejs/telemetry@0.2.0", "", {}, "sha512-4Xh9lShoa1QrSvzRRjIR/5h5pqed60Wc6SLliCkoGjZd8XOtQM3tP4aKTA3LgQ22tUDmxpcZitRzuDU9dMX9Fw=="],
 
@@ -484,7 +484,6 @@
     "debug": ["debug@4.4.3", "", { "dependencies": { "ms": "^2.1.3" }, "peerDependencies": { "supports-color": "*" }, "optionalPeers": ["supports-color"] }, "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA=="],
 
     "delayed-stream": ["delayed-stream@1.0.0", "", {}, "sha512-ZySD7Nf91aLB0RxL4KGrKHBXl7Eds1DAmEdcoVawXnLD7SDhpNgtuII2aAkg7a7QS41jxPSZ17p4VdGnMHk3MQ=="],
-
 
     "dunder-proto": ["dunder-proto@1.0.1", "", { "dependencies": { "call-bind-apply-helpers": "^1.0.1", "es-errors": "^1.3.0", "gopd": "^1.2.0" } }, "sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A=="],
 

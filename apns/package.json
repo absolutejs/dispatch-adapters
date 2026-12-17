@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-apns",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Apple Push Notification service HTTP/2 PushAdapter for @absolutejs/dispatch with ES256 provider-token rotation.",
   "repository": {
     "type": "git",
@@ -68,7 +68,29 @@
     "dist"
   ],
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorWiring": {
+      "contract": 1,
+      "checkEnvironment": true,
+      "self": [
+        {
+          "name": "createApnsAdapter",
+          "path": ".",
+          "strings": [
+            "bundleId",
+            "keyId",
+            "privateKey",
+            "teamId"
+          ],
+          "choices": {
+            "environment": [
+              "sandbox",
+              "production"
+            ]
+          }
+        }
+      ]
+    }
   },
   "dependencies": {
     "@absolutejs/manifest": "^0.10.0",

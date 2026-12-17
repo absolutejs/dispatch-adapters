@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-whatsapp-cloud",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Direct Meta WhatsApp Cloud API messaging adapter and signed webhook decoder for AbsoluteJS Dispatch.",
   "repository": {
     "type": "git",
@@ -71,6 +71,27 @@
     "dist"
   ],
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorWiring": {
+      "contract": 1,
+      "checkEnvironment": true,
+      "self": [
+        {
+          "name": "createWhatsAppCloudAdapter",
+          "path": ".",
+          "strings": [
+            "accessToken",
+            "phoneNumberId",
+            "graphVersion"
+          ],
+          "optionalStrings": [
+            "templateLanguage"
+          ],
+          "optionalCallbacks": [
+            "fetch"
+          ]
+        }
+      ]
+    }
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-resend",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Resend-backed EmailAdapter with credential-safe installed effects, signed evidence, and reference-gated query recovery.",
   "repository": {
     "type": "git",
@@ -73,7 +73,36 @@
     "dist"
   ],
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorWiring": {
+      "contract": 1,
+      "checkEnvironment": true,
+      "self": [
+        {
+          "name": "createResendAdapter",
+          "path": ".",
+          "clients": [
+            "client"
+          ],
+          "optionalStrings": [
+            "defaultFrom"
+          ],
+          "optionalCallbacks": [
+            "tagsFromMetadata"
+          ]
+        },
+        {
+          "name": "createResendEffectAdapterDriver",
+          "path": ".",
+          "argument": "callback"
+        },
+        {
+          "name": "createResendEffectQueryDriver",
+          "path": ".",
+          "argument": "callback"
+        }
+      ]
+    }
   },
   "dependencies": {
     "@absolutejs/manifest": "^0.10.0",

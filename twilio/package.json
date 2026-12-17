@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-twilio",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "Production Twilio SMS, MMS, RCS, and WhatsApp for @absolutejs/dispatch with consent enforcement, signed webhooks, registration automation, and readiness checks.",
   "repository": {
     "type": "git",
@@ -82,7 +82,34 @@
     "dist"
   ],
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorWiring": {
+      "contract": 1,
+      "checkEnvironment": true,
+      "self": [
+        {
+          "name": "createTwilioAdapter",
+          "path": ".",
+          "clients": [
+            "client"
+          ],
+          "optionalCallbacks": [
+            "resolveTenant"
+          ],
+          "strings": [
+            "accountSid",
+            "messagingServiceSid",
+            "statusCallbackUrl"
+          ],
+          "httpUrls": [
+            "statusCallbackUrl"
+          ],
+          "positiveIntegers": [
+            "validityPeriod"
+          ]
+        }
+      ]
+    }
   },
   "dependencies": {
     "@absolutejs/manifest": "^0.10.0",

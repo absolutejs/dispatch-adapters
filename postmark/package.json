@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-postmark",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Postmark-backed EmailAdapter for @absolutejs/dispatch. Maps EmailMessage to Postmark's sendEmail params; surfaces the MessageID as DispatchResult.id.",
   "repository": {
     "type": "git",
@@ -70,7 +70,27 @@
     "dist"
   ],
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorWiring": {
+      "contract": 1,
+      "checkEnvironment": true,
+      "self": [
+        {
+          "name": "createPostmarkAdapter",
+          "path": ".",
+          "clients": [
+            "client"
+          ],
+          "optionalStrings": [
+            "defaultFrom",
+            "messageStream"
+          ],
+          "optionalCallbacks": [
+            "mapMetadata"
+          ]
+        }
+      ]
+    }
   },
   "dependencies": {
     "@absolutejs/manifest": "^0.10.0",
