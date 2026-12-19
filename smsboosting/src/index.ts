@@ -176,3 +176,5 @@ export function createSmsBoostingAdapter(
     },
   };
 }
+
+export { WEBHOOK_INBOX_POSTGRES_MIGRATION_0_2 } from "@absolutejs/reliability";

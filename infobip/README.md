@@ -17,3 +17,7 @@ const messaging = createInfobipAdapter({
 ```
 
 Infobip channel onboarding and consent remain mandatory. Complete 10DLC brand/campaign registration for US long codes and use an authenticated webhook profile or gateway verifier for event ingestion.
+
+## Dispatch 0.10 migration
+
+Stop all 0.1 workers, apply WEBHOOK_INBOX_POSTGRES_MIGRATION_0_2 once in a transaction and review unfinished deliveries. Use Reliability 0.2 stores. Drain only trusted streams and reconcile every effect before replay. Set a stable streamId per account. Existing messages-api rows use the default stream.

@@ -136,6 +136,13 @@ describe("AWS End User Messaging adapter", () => {
 
   test("authenticates and durably stores events before effects", async () => {
     const inbox = createMemoryWebhookInboxStore<string>();
+    await inbox.enqueue({
+      provider: "other",
+      streamId: "s",
+      payload: "unrelated",
+      eventId: "e",
+      occurredAt: 1,
+    });
     const handler = createAwsEndUserMessagingEventHandler({
       inbox,
       verify: (headers) => headers.get("authorization") === "trusted",

@@ -124,3 +124,13 @@ describe("push PostgreSQL stores", () => {
     expect(insert?.values).toContain(JSON.stringify(subscription.subscription));
   });
 });
+
+test("late push acknowledgement cannot permit a repeat", async () => {
+  const db = createMemoryIdempotentOperationStore<{ delivered: true }>();
+  const store = createPostgresPushFanoutClaimStore(db, { leaseMs: 10 });
+  const claim = await store.claim("late");
+  if (claim.disposition !== "claimed") throw Error();
+  await Bun.sleep(20);
+  await expect(store.complete("late", claim.token)).rejects.toThrow("expired");
+  expect((await store.claim("late")).disposition).toBe("indeterminate");
+});

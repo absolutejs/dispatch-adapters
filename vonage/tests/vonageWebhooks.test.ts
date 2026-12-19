@@ -6,6 +6,7 @@ import {
 } from "@absolutejs/compliance";
 import {
   createMemoryWebhookInboxStore,
+  drainVonageWebhookInbox,
   createVonageWebhookProcessor,
   type VonageWebhookEvent,
 } from "../src";
@@ -183,4 +184,35 @@ describe("Vonage signed messaging webhooks", () => {
       processor.process({ ...tampered, rawBody: `${tampered.rawBody} ` }),
     ).rejects.toThrow("payload hash");
   });
+});
+
+test("repeated signed delivery waits for reviewed recovery", async () => {
+  let calls = 0;
+  const handler = () => {
+    if (++calls === 1) throw Error("uncertain");
+  };
+  const config = options([], { handler });
+  const inbox = config.inbox;
+  const request = signed({
+    channel: "sms",
+    from: "12025550199",
+    message_uuid: "m",
+    status: "delivered",
+    timestamp: "2026-08-01T18:00:00.000Z",
+    to: "12025550100",
+  });
+  const processor = createVonageWebhookProcessor(config);
+  await expect(processor.process(request)).rejects.toThrow("uncertain");
+  expect((await processor.process(request)).disposition).toBe("indeterminate");
+  expect(await drainVonageWebhookInbox(config)).toBe(0);
+  const [pending] = await inbox.listIndeterminate();
+  if (!pending) throw Error("missing review");
+  await inbox.resolve(pending.event, {
+    reviewId: pending.reviewId,
+    actor: "ops",
+    reason: "no effect",
+    decision: "replay",
+  });
+  expect(await drainVonageWebhookInbox(config)).toBe(1);
+  expect(calls).toBe(2);
 });

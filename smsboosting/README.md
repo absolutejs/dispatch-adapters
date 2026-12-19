@@ -34,3 +34,7 @@ Sends use JSON POST. The documented read endpoints require authenticated GET, so
 Mount `createSmsBoostingReportHandler({ account, inbox, verify })` on a PUT route and configure its URL in the gateway. Supply an account-specific durable webhook inbox from `@absolutejs/reliability` and authenticate the callback in `verify` using the mechanism agreed with your gateway. The public protocol specifies no callback signature. Run `drainSmsBoostingReports({ inbox, onEvent })` in a worker. Successful submission reports map to `sent`. Consumers should process normalized event IDs idempotently.
 
 [SMSBoosting gateway reference](https://smsboosting.com/api-support/)
+
+## Dispatch 0.10 migration
+
+Stop all 0.1 workers, apply WEBHOOK_INBOX_POSTGRES_MIGRATION_0_2 once in a transaction and review unfinished deliveries. Use Reliability 0.2 stores. Drain only trusted streams and reconcile every effect before replay. Report timestamps use the 14-digit provider timestamp as UTC. Reconcile old report payloads that used receipt time before redelivery.

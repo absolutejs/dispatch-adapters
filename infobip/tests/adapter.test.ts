@@ -96,6 +96,13 @@ describe("Infobip adapter", () => {
 
   test("authenticates durable intake before processing", async () => {
     const inbox = createMemoryWebhookInboxStore<string>();
+    await inbox.enqueue({
+      provider: "other",
+      streamId: "s",
+      payload: "unrelated",
+      eventId: "e",
+      occurredAt: 1,
+    });
     const handler = createInfobipWebhookHandler({
       inbox,
       verify: (headers) => headers.get("authorization") === "Basic trusted",

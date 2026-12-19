@@ -466,7 +466,7 @@ export const createSinchAdapter = (
         await options.idempotencyStore!.markExecuting(
           claim.operationId,
           claim.token,
-          now,
+          options.now?.(),
         );
       }
       let response: { accepted_time?: Date; message_id?: string };
@@ -525,7 +525,7 @@ export const createSinchAdapter = (
           claim.operationId,
           claim.token,
           result,
-          now,
+          options.now?.(),
         );
       }
       return result;

@@ -42,6 +42,7 @@ export {
   createPostgresWebhookInboxStore,
   IDEMPOTENT_OPERATION_POSTGRES_SCHEMA,
   WEBHOOK_INBOX_POSTGRES_SCHEMA,
+  WEBHOOK_INBOX_POSTGRES_MIGRATION_0_2,
 } from "@absolutejs/reliability";
 export {
   createVonageWebhookHandler,

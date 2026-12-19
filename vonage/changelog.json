@@ -5,6 +5,26 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"instruction": "Stop all 0.1 workers, apply WEBHOOK_INBOX_POSTGRES_MIGRATION_0_2 once in a transaction and review unfinished deliveries. Use Reliability 0.2 stores. Drain only trusted streams and reconcile every effect before replay. Configure the same consent ledger, resolver and handler for direct delivery and reviewed replay.",
+						"manual": true
+					},
+					"summary": "Use scoped Reliability 0.2 webhook delivery, quarantine ambiguous effects and support Dispatch 0.10.",
+					"symbols": [
+						"createVonageWebhookProcessor",
+						"createVonageWebhookHandler",
+						"drainVonageWebhookInbox",
+						"CreateVonageWebhookProcessorOptions"
+					]
+				}
+			],
+			"date": "2026-12-19",
+			"version": "0.3.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Declare adapter configuration checks for AbsoluteJS Doctor.",
 					"symbols": [

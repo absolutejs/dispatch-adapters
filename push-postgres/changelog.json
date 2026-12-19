@@ -5,6 +5,23 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"instruction": "Upgrade the operation store to Reliability 0.2. Configure a positive integer lease covering delivery. Reconcile uncertain outcomes before resending.",
+						"manual": true
+					},
+					"summary": "Fence expired fanout claims with Reliability 0.2 and support Dispatch 0.10.",
+					"symbols": [
+						"createPostgresPushFanoutClaimStore"
+					]
+				}
+			],
+			"date": "2026-12-19",
+			"version": "0.3.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Declare adapter configuration checks for AbsoluteJS Doctor.",
 					"symbols": [

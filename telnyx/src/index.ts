@@ -54,6 +54,7 @@ export {
   createPostgresWebhookInboxStore,
   IDEMPOTENT_OPERATION_POSTGRES_SCHEMA,
   WEBHOOK_INBOX_POSTGRES_SCHEMA,
+  WEBHOOK_INBOX_POSTGRES_MIGRATION_0_2,
   type IdempotentOperationStore,
   type TransactionRunner,
   type WebhookInboxStore,

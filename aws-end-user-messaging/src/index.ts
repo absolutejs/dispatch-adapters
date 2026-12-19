@@ -40,6 +40,7 @@ export {
   createPostgresTransactionRunner,
   createPostgresWebhookInboxStore,
   WEBHOOK_INBOX_POSTGRES_SCHEMA,
+  WEBHOOK_INBOX_POSTGRES_MIGRATION_0_2,
 } from "@absolutejs/reliability";
 
 export type AwsSmsClient = Pick<PinpointSMSVoiceV2Client, "send">;
@@ -447,6 +448,7 @@ const parseAwsEndUserMessagingEvent = (
 export const createAwsEndUserMessagingEventHandler =
   (options: {
     inbox: WebhookInboxStore<string>;
+    streamId?: string;
     verify: (headers: Headers, body: string) => Promise<boolean> | boolean;
   }) =>
   async (request: Request): Promise<Response> => {
@@ -460,26 +462,28 @@ export const createAwsEndUserMessagingEventHandler =
       return new Response("invalid event", { status: 400 });
     }
     const now = Date.now();
-    const claim = await options.inbox.accept(
+    await options.inbox.enqueue(
       {
         eventId: event.eventId,
         occurredAt: event.occurredAt,
         payload: body,
         provider: "aws-end-user-messaging",
-        streamId: String(request.headers.get("x-aws-event-source") ?? "events"),
+        streamId: options.streamId ?? "events",
       },
-      { leaseMs: 1, now },
+      now,
     );
-    if (claim.token) await options.inbox.release(event.eventId, claim.token);
     return new Response(null, { status: 202 });
   };
 
 export const drainAwsEndUserMessagingEventInbox = (options: {
   inbox: WebhookInboxStore<string>;
+  streamId?: string;
   limit?: number;
   onEvent: MessagingEventHandler;
 }) =>
   drainWebhookInbox({
+    provider: "aws-end-user-messaging",
+    ...(options.streamId === undefined ? {} : { streamId: options.streamId }),
     handler: ({ payload }) =>
       options.onEvent(parseAwsEndUserMessagingEvent(payload)),
     ...(options.limit === undefined ? {} : { limit: options.limit }),

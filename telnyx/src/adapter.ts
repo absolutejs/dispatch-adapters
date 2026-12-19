@@ -529,7 +529,11 @@ export const createTelnyxAdapter = (
             "Telnyx may have accepted this send; reconcile before retrying",
         );
       if (claim?.disposition === "claimed")
-        await store!.markExecuting(claim.operationId, claim.token, now);
+        await store!.markExecuting(
+          claim.operationId,
+          claim.token,
+          options.now?.(),
+        );
       let response: TelnyxMessageResponse;
       try {
         response =
@@ -576,7 +580,12 @@ export const createTelnyxAdapter = (
         provider: "telnyx",
       };
       if (claim?.disposition === "claimed")
-        await store!.complete(claim.operationId, claim.token, result, now);
+        await store!.complete(
+          claim.operationId,
+          claim.token,
+          result,
+          options.now?.(),
+        );
       return result;
     },
   };

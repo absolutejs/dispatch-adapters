@@ -11,6 +11,7 @@ import type {
   MessagingTransport,
 } from "@absolutejs/dispatch";
 import {
+  deliverWebhookClaim,
   drainWebhookInbox,
   type WebhookInboxStore,
 } from "@absolutejs/reliability";
@@ -349,6 +350,46 @@ const normalize = (
   } satisfies VonageInboundEvent;
 };
 
+type Effects = Pick<
+  CreateVonageWebhookProcessorOptions,
+  "consentLedger" | "handler" | "resolveConsentScopes"
+>;
+async function applyEffects(options: Effects, event: VonageWebhookEvent) {
+  if (
+    event.kind === "consent" &&
+    event.action !== "help" &&
+    options.consentLedger !== undefined
+  ) {
+    if (event.from === undefined) {
+      throw new VonageWebhookError(400, "consent sender is required");
+    }
+    const scopes = await options.resolveConsentScopes?.(event);
+    if (scopes === undefined || scopes.length === 0) {
+      throw new VonageWebhookError(
+        500,
+        "consent scope resolver returned no programs",
+      );
+    }
+    for (const scope of scopes) {
+      const fullScope = {
+        ...scope,
+        recipient: event.from.address,
+        transport: event.from.transport,
+      };
+      const evidence = {
+        at: event.occurredAt,
+        idempotencyKey: `vonage:${event.eventId}:${scope.programId}:${event.from.transport}`,
+        source: "vonage-opt-out",
+      };
+      if (event.action === "grant") {
+        await options.consentLedger.grant(fullScope, evidence);
+      } else {
+        await options.consentLedger.revoke(fullScope, evidence);
+      }
+    }
+  }
+  await options.handler(event);
+}
 export const createVonageWebhookProcessor = (
   options: CreateVonageWebhookProcessorOptions,
 ) => ({
@@ -373,7 +414,8 @@ export const createVonageWebhookProcessor = (
     const event = normalize(payload, account.apiKey, claims.jti!);
     const now = options.now?.() ?? Date.now();
     await options.inbox.purgeCompleted(
-      now - (options.retentionMs ?? 24 * 60 * 60_000),
+      Math.max(0, now - (options.retentionMs ?? 24 * 60 * 60_000)),
+      { provider: "vonage", streamId: account.apiKey },
     );
     const claim = await options.inbox.accept({
       eventId: event.eventId,
@@ -382,60 +424,25 @@ export const createVonageWebhookProcessor = (
       provider: "vonage",
       streamId: account.apiKey,
     });
-    if (claim.token === undefined) {
-      return { disposition: "duplicate" as const, event };
-    }
-    try {
-      if (
-        event.kind === "consent" &&
-        event.action !== "help" &&
-        options.consentLedger !== undefined
-      ) {
-        if (event.from === undefined) {
-          throw new VonageWebhookError(400, "consent sender is required");
-        }
-        const scopes = await options.resolveConsentScopes?.(event);
-        if (scopes === undefined || scopes.length === 0) {
-          throw new VonageWebhookError(
-            500,
-            "consent scope resolver returned no programs",
-          );
-        }
-        for (const scope of scopes) {
-          const fullScope = {
-            ...scope,
-            recipient: event.from.address,
-            transport: event.from.transport,
-          };
-          const evidence = {
-            at: event.occurredAt,
-            idempotencyKey: `vonage:${event.eventId}:${scope.programId}:${event.from.transport}`,
-            source: "vonage-opt-out",
-          };
-          if (event.action === "grant") {
-            await options.consentLedger.grant(fullScope, evidence);
-          } else {
-            await options.consentLedger.revoke(fullScope, evidence);
-          }
-        }
-      }
-      await options.handler(event);
-      await options.inbox.complete(event.eventId, claim.token, now);
-      return { disposition: "processed" as const, event };
-    } catch (error) {
-      await options.inbox
-        .release(event.eventId, claim.token)
-        .catch(() => undefined);
-      throw error;
-    }
+    if (claim.token === undefined)
+      return { disposition: claim.disposition, event };
+    await deliverWebhookClaim(
+      options.inbox,
+      { event: claim.event, token: claim.token },
+      ({ payload }) => applyEffects(options, payload),
+    );
+    return { disposition: "processed" as const, event };
   },
 });
 
 export const drainVonageWebhookInbox = async (
-  options: Pick<CreateVonageWebhookProcessorOptions, "handler" | "inbox">,
+  options: Effects &
+    Pick<CreateVonageWebhookProcessorOptions, "inbox"> & { streamId?: string },
 ) =>
   drainWebhookInbox({
-    handler: async ({ payload }) => options.handler(payload),
+    provider: "vonage",
+    ...(options.streamId === undefined ? {} : { streamId: options.streamId }),
+    handler: ({ payload }) => applyEffects(options, payload),
     store: options.inbox,
   });
 

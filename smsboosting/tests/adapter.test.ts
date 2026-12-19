@@ -160,6 +160,7 @@ test("report intake authenticates, validates atomically and deduplicates repeat 
   expect((await put([row, {}])).status).toBe(400);
   expect(await drainSmsBoostingReports({ inbox, onEvent: () => {} })).toBe(0);
   await put([row]);
+  await Bun.sleep(10);
   await put([row]);
   expect(
     await drainSmsBoostingReports({

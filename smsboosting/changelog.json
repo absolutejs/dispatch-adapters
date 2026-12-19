@@ -5,6 +5,24 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"instruction": "Stop all 0.1 workers, apply WEBHOOK_INBOX_POSTGRES_MIGRATION_0_2 once in a transaction and review unfinished deliveries. Use Reliability 0.2 stores. Drain only trusted streams and reconcile every effect before replay. Report timestamps use the 14-digit provider timestamp as UTC. Reconcile old report payloads that used receipt time before redelivery.",
+						"manual": true
+					},
+					"summary": "Use scoped Reliability 0.2 webhook delivery, quarantine ambiguous effects and support Dispatch 0.10.",
+					"symbols": [
+						"createSmsBoostingReportHandler",
+						"drainSmsBoostingReports"
+					]
+				}
+			],
+			"date": "2026-12-19",
+			"version": "0.2.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Declare adapter configuration checks for AbsoluteJS Doctor.",
 					"symbols": [

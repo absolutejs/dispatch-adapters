@@ -6,6 +6,16 @@
 			"changes": [
 				{
 					"kind": "changed",
+					"summary": "Extend the supported Dispatch peer range through 0.10."
+				}
+			],
+			"date": "2026-12-19",
+			"version": "0.7.5"
+		},
+		{
+			"changes": [
+				{
+					"kind": "changed",
 					"summary": "Declare adapter configuration checks for AbsoluteJS Doctor.",
 					"symbols": [
 						"manifest"

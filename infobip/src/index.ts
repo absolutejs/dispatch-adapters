@@ -18,6 +18,7 @@ export {
   createPostgresTransactionRunner,
   createPostgresWebhookInboxStore,
   WEBHOOK_INBOX_POSTGRES_SCHEMA,
+  WEBHOOK_INBOX_POSTGRES_MIGRATION_0_2,
 } from "@absolutejs/reliability";
 
 declare module "@absolutejs/dispatch" {
@@ -413,6 +414,7 @@ const webhookEvents = (body: string): MessagingEvent[] => {
 export const createInfobipWebhookHandler =
   (options: {
     inbox: WebhookInboxStore<string>;
+    streamId?: string;
     verify: (headers: Headers, body: string) => Promise<boolean> | boolean;
   }) =>
   async (request: Request) => {
@@ -429,26 +431,28 @@ export const createInfobipWebhookHandler =
     ).toString("hex");
     const id = request.headers.get("x-request-id") ?? `infobip:${digest}`;
     const now = Date.now();
-    const claim = await options.inbox.accept(
+    await options.inbox.enqueue(
       {
         eventId: id,
         occurredAt: now,
         payload: body,
         provider: "infobip",
-        streamId: "messages-api",
+        streamId: options.streamId ?? "messages-api",
       },
-      { leaseMs: 1, now },
+      now,
     );
-    if (claim.token) await options.inbox.release(id, claim.token);
     return new Response(null, { status: 202 });
   };
 
 export const drainInfobipWebhookInbox = async (options: {
   inbox: WebhookInboxStore<string>;
+  streamId?: string;
   limit?: number;
   onEvent: MessagingEventHandler;
 }) => {
   const completed = await drainWebhookInbox({
+    provider: "infobip",
+    ...(options.streamId === undefined ? {} : { streamId: options.streamId }),
     handler: async ({ payload }) => {
       for (const event of webhookEvents(payload)) await options.onEvent(event);
     },

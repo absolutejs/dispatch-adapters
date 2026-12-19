@@ -398,7 +398,7 @@ export const createVonageAdapter = (
         await options.idempotencyStore!.markExecuting(
           claim.operationId,
           claim.token,
-          now,
+          options.now?.(),
         );
       }
       let response: Awaited<ReturnType<VonageClientLike["messages"]["send"]>>;
@@ -442,7 +442,7 @@ export const createVonageAdapter = (
           claim.operationId,
           claim.token,
           result,
-          now,
+          options.now?.(),
         );
       }
       return result;

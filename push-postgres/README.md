@@ -33,3 +33,7 @@ Registration is atomic across a stable `(tenant, platform, deviceId)` identity
 and provider credential (native token or Web Push endpoint). Credential rotation
 retains the subscription identity and removes superseded records inside the same
 fenced transaction.
+
+## Dispatch 0.10 migration
+
+Upgrade the operation store to Reliability 0.2. Configure a positive integer lease covering delivery. Reconcile uncertain outcomes before resending.

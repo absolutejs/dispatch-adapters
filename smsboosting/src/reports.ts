@@ -9,6 +9,26 @@ import {
 } from "@absolutejs/reliability";
 import { numericText } from "./client";
 
+function reportTime(time: string) {
+  if (!/^\d{14}$/.test(time)) throw Error("Invalid report timestamp");
+  const iso =
+    time.slice(0, 4) +
+    "-" +
+    time.slice(4, 6) +
+    "-" +
+    time.slice(6, 8) +
+    "T" +
+    time.slice(8, 10) +
+    ":" +
+    time.slice(10, 12) +
+    ":" +
+    time.slice(12, 14) +
+    ".000Z";
+  const value = Date.parse(iso);
+  if (!Number.isFinite(value) || new Date(value).toISOString() !== iso)
+    throw Error("Invalid report timestamp");
+  return value;
+}
 export function createSmsBoostingReportHandler(options: {
   inbox: WebhookInboxStore<MessagingDeliveryEvent>;
   account: string;
@@ -58,7 +78,7 @@ export function createSmsBoostingReportHandler(options: {
               provider: "smsboosting",
               messageId,
               kind: "delivery",
-              occurredAt: now,
+              occurredAt: reportTime(time),
               actualTransport: "sms",
               providerStatus: String(row[3]),
               status: row[3] === 0 ? "sent" : "failed",
@@ -71,17 +91,16 @@ export function createSmsBoostingReportHandler(options: {
       return new Response(null, { status: 400 });
     }
     for (const event of events) {
-      const claim = await options.inbox.accept(
+      await options.inbox.enqueue(
         {
           eventId: event.eventId,
-          occurredAt: now,
+          occurredAt: event.occurredAt,
           payload: event,
           provider: "smsboosting",
           streamId: options.account,
         },
-        { now, leaseMs: 1 },
+        now,
       );
-      if (claim.token) await options.inbox.release(event.eventId, claim.token);
     }
     return new Response(null, { status: 200 });
   };
@@ -91,8 +110,11 @@ export function drainSmsBoostingReports(options: {
   inbox: WebhookInboxStore<MessagingDeliveryEvent>;
   onEvent: MessagingEventHandler;
   limit?: number;
+  streamId?: string;
 }) {
   return drainWebhookInbox({
+    provider: "smsboosting",
+    ...(options.streamId === undefined ? {} : { streamId: options.streamId }),
     store: options.inbox,
     limit: options.limit,
     handler: ({ payload }) => Promise.resolve(options.onEvent(payload)),

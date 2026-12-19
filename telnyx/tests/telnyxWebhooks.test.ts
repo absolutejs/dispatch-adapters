@@ -7,6 +7,7 @@ import {
 import { createMemoryWebhookInboxStore } from "@absolutejs/reliability";
 import {
   createTelnyxWebhookHandler,
+  drainTelnyxWebhookInbox,
   createTelnyxWebhookProcessor,
   TelnyxWebhookError,
   type TelnyxWebhookEvent,
@@ -222,4 +223,33 @@ describe("Telnyx signed messaging webhooks", () => {
     );
     expect(response.status).toBe(500);
   });
+});
+
+test("repeated signed delivery waits for reviewed recovery", async () => {
+  let calls = 0;
+  const handler = () => {
+    if (++calls === 1) throw Error("uncertain");
+  };
+  const inbox = createMemoryWebhookInboxStore<TelnyxWebhookEvent>();
+  const config = {
+    inbox,
+    handler,
+    now: () => NOW,
+    resolveAccount: () => ({ accountId: "org-1", publicKeys: [publicPem] }),
+  };
+  const request = signed(body({}));
+  const processor = createTelnyxWebhookProcessor(config);
+  await expect(processor.process(request)).rejects.toThrow("uncertain");
+  expect((await processor.process(request)).disposition).toBe("indeterminate");
+  expect(await drainTelnyxWebhookInbox(config)).toBe(0);
+  const [pending] = await inbox.listIndeterminate();
+  if (!pending) throw Error("missing review");
+  await inbox.resolve(pending.event, {
+    reviewId: pending.reviewId,
+    actor: "ops",
+    reason: "no effect",
+    decision: "replay",
+  });
+  expect(await drainTelnyxWebhookInbox(config)).toBe(1);
+  expect(calls).toBe(2);
 });

@@ -331,7 +331,7 @@ describe("Sinch signed Conversation callbacks", () => {
     expect(await drainSinchWebhookInbox(configured)).toBe(1);
   });
 
-  test("retries consent effects during durable recovery", async () => {
+  test("requires review before replaying uncertain consent effects", async () => {
     const events: SinchWebhookEvent[] = [];
     const ledger = createMessagingConsentLedger({
       store: createMemoryMessagingConsentStore(),
@@ -369,6 +369,15 @@ describe("Sinch signed Conversation callbacks", () => {
     await expect(drainSinchWebhookInbox(configured as never)).rejects.toThrow(
       "temporary ledger failure",
     );
+    expect(await drainSinchWebhookInbox(configured as never)).toBe(0);
+    const [pending] = await configured.inbox.listIndeterminate();
+    if (!pending) throw Error("expected review");
+    await configured.inbox.resolve(pending.event, {
+      reviewId: pending.reviewId,
+      actor: "operator",
+      reason: "ledger write never began",
+      decision: "replay",
+    });
     expect(await drainSinchWebhookInbox(configured as never)).toBe(1);
     expect(
       await ledger.decision({

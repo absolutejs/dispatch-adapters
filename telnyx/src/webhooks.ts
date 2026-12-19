@@ -4,6 +4,7 @@ import type {
   MessagingConsentScope,
 } from "@absolutejs/compliance";
 import {
+  deliverWebhookClaim,
   drainWebhookInbox,
   type WebhookInboxStore,
 } from "@absolutejs/reliability";
@@ -277,6 +278,42 @@ const verifySignature = (
   });
 };
 
+type Effects = Pick<
+  CreateTelnyxWebhookProcessorOptions,
+  "consentLedger" | "handler" | "resolveConsentScopes"
+>;
+async function applyEffects(options: Effects, event: TelnyxWebhookEvent) {
+  if (
+    event.kind === "consent" &&
+    event.action !== "help" &&
+    options.consentLedger !== undefined
+  ) {
+    if (event.from === undefined || !E164.test(event.from.address))
+      throw new TelnyxWebhookError(400, "consent sender must be E.164");
+    const scopes = await options.resolveConsentScopes?.(event);
+    if (scopes === undefined || scopes.length === 0)
+      throw new TelnyxWebhookError(
+        500,
+        "consent scope resolver returned no programs",
+      );
+    for (const scope of scopes) {
+      const evidence = {
+        at: event.occurredAt,
+        idempotencyKey: `telnyx:${event.eventId}:${scope.programId}:${event.from.transport}`,
+        source: "telnyx-opt-out",
+      };
+      const fullScope = {
+        ...scope,
+        recipient: event.from.address,
+        transport: event.from.transport,
+      };
+      if (event.action === "grant")
+        await options.consentLedger.grant(fullScope, evidence);
+      else await options.consentLedger.revoke(fullScope, evidence);
+    }
+  }
+  await options.handler(event);
+}
 export const createTelnyxWebhookProcessor = (
   options: CreateTelnyxWebhookProcessorOptions,
 ) => ({
@@ -330,7 +367,8 @@ export const createTelnyxWebhookProcessor = (
     }
     const event = normalize(envelope, organizationId);
     await options.inbox.purgeCompleted(
-      now - (options.retentionMs ?? 24 * 60 * 60_000),
+      Math.max(0, now - (options.retentionMs ?? 24 * 60 * 60_000)),
+      { provider: "telnyx", streamId: organizationId },
     );
     const claim = await options.inbox.accept({
       eventId: event.eventId,
@@ -340,54 +378,24 @@ export const createTelnyxWebhookProcessor = (
       streamId: organizationId,
     });
     if (claim.token === undefined)
-      return { disposition: "duplicate" as const, event };
-    try {
-      if (
-        event.kind === "consent" &&
-        event.action !== "help" &&
-        options.consentLedger !== undefined
-      ) {
-        if (event.from === undefined || !E164.test(event.from.address))
-          throw new TelnyxWebhookError(400, "consent sender must be E.164");
-        const scopes = await options.resolveConsentScopes?.(event);
-        if (scopes === undefined || scopes.length === 0)
-          throw new TelnyxWebhookError(
-            500,
-            "consent scope resolver returned no programs",
-          );
-        for (const scope of scopes) {
-          const evidence = {
-            at: event.occurredAt,
-            idempotencyKey: `telnyx:${event.eventId}:${scope.programId}:${event.from.transport}`,
-            source: "telnyx-opt-out",
-          };
-          const fullScope = {
-            ...scope,
-            recipient: event.from.address,
-            transport: event.from.transport,
-          };
-          if (event.action === "grant")
-            await options.consentLedger.grant(fullScope, evidence);
-          else await options.consentLedger.revoke(fullScope, evidence);
-        }
-      }
-      await options.handler(event);
-      await options.inbox.complete(event.eventId, claim.token, now);
-      return { disposition: "processed" as const, event };
-    } catch (error) {
-      await options.inbox
-        .release(event.eventId, claim.token)
-        .catch(() => undefined);
-      throw error;
-    }
+      return { disposition: claim.disposition, event };
+    await deliverWebhookClaim(
+      options.inbox,
+      { event: claim.event, token: claim.token },
+      ({ payload }) => applyEffects(options, payload),
+    );
+    return { disposition: "processed" as const, event };
   },
 });
 
 export const drainTelnyxWebhookInbox = async (
-  options: Pick<CreateTelnyxWebhookProcessorOptions, "handler" | "inbox">,
+  options: Effects &
+    Pick<CreateTelnyxWebhookProcessorOptions, "inbox"> & { streamId?: string },
 ) =>
   drainWebhookInbox({
-    handler: async ({ payload }) => options.handler(payload),
+    provider: "telnyx",
+    ...(options.streamId === undefined ? {} : { streamId: options.streamId }),
+    handler: ({ payload }) => applyEffects(options, payload),
     store: options.inbox,
   });
 

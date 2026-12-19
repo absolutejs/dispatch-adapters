@@ -552,9 +552,10 @@ export const createSinchWebhookIntake = (
     }
     const event = normalize(payload, account.projectId);
     await options.inbox.purgeCompleted(
-      now - (options.retentionMs ?? 24 * 60 * 60_000),
+      Math.max(0, now - (options.retentionMs ?? 24 * 60 * 60_000)),
+      { provider: "sinch", streamId: `${account.projectId}:${payload.app_id}` },
     );
-    const claim = await options.inbox.accept(
+    const claim = await options.inbox.enqueue(
       {
         eventId: event.eventId,
         occurredAt: event.occurredAt,
@@ -562,11 +563,8 @@ export const createSinchWebhookIntake = (
         provider: "sinch",
         streamId: `${account.projectId}:${payload.app_id}`,
       },
-      { leaseMs: 1, now },
+      now,
     );
-    if (claim.token !== undefined) {
-      await options.inbox.release(event.eventId, claim.token);
-    }
     return { disposition: claim.disposition, event };
   },
 });
@@ -575,9 +573,12 @@ export const drainSinchWebhookInbox = async (
   options: SinchWebhookEffectsOptions & {
     inbox: WebhookInboxStore<SinchWebhookEvent>;
     limit?: number;
+    streamId?: string;
   },
 ) =>
   drainWebhookInbox({
+    provider: "sinch",
+    ...(options.streamId === undefined ? {} : { streamId: options.streamId }),
     handler: async ({ payload }) => applySinchWebhookEffects(options, payload),
     ...(options.limit === undefined ? {} : { limit: options.limit }),
     store: options.inbox,
