@@ -37,8 +37,57 @@ export type CreateApnsAdapterOptions = {
 
 export type ApnsAdapter = PushAdapter & { dispose: () => void };
 
+export type ApnsFailureHint =
+  | "busy"
+  | "credentials"
+  | "down"
+  | "person"
+  | "refused"
+  | "timeout";
+
+/**
+ * What an APNs `reason` means for `@absolutejs/dispatch/health`, set as
+ * `dispatchFailure`. Unlisted reasons are left to the status and text.
+ * https://developer.apple.com/documentation/usernotifications/handling-notification-responses-from-apns
+ */
+const APNS_FAILURES: Readonly<Record<string, ApnsFailureHint>> = {
+  BadCertificate: "credentials",
+  BadCertificateEnvironment: "credentials",
+  BadCollapseId: "refused",
+  BadDeviceToken: "person",
+  BadEnvironmentKeyInToken: "credentials",
+  BadExpirationDate: "refused",
+  BadMessageId: "refused",
+  BadPath: "refused",
+  BadPriority: "refused",
+  BadTopic: "credentials", // the app's bundle topic is wrong for its key
+  DeviceTokenNotForTopic: "person", // this device belongs to another app
+  DuplicateHeaders: "refused",
+  ExpiredProviderToken: "credentials",
+  ExpiredToken: "person",
+  Forbidden: "credentials",
+  IdleTimeout: "timeout",
+  InternalServerError: "down",
+  InvalidProviderToken: "credentials",
+  InvalidPushType: "refused",
+  MethodNotAllowed: "refused",
+  MissingDeviceToken: "refused",
+  MissingProviderToken: "credentials",
+  MissingTopic: "credentials",
+  PayloadEmpty: "refused",
+  PayloadTooLarge: "refused",
+  ServiceUnavailable: "down",
+  Shutdown: "down",
+  TooManyProviderTokenUpdates: "busy",
+  TooManyRequests: "busy",
+  TopicDisallowed: "credentials",
+  Unregistered: "person",
+};
+
 export class ApnsDispatchError extends Error {
   readonly apnsId?: string;
+  /** What `reason` means for Dispatch's health (`@absolutejs/dispatch` 0.10.4+). */
+  readonly dispatchFailure: ApnsFailureHint | undefined;
   readonly reason?: string;
   readonly status: number;
   readonly timestamp?: number;
@@ -54,8 +103,28 @@ export class ApnsDispatchError extends Error {
     this.name = "ApnsDispatchError";
     this.apnsId = input.apnsId;
     this.reason = input.reason;
+    this.dispatchFailure =
+      input.reason === undefined
+        ? input.status >= 500
+          ? "down"
+          : undefined
+        : (APNS_FAILURES[input.reason] ??
+          (input.status >= 500 ? "down" : undefined));
     this.status = input.status;
     this.timestamp = input.timestamp;
+  }
+}
+
+/** The `.p8` key could not sign a provider token: a credentials problem, so
+ *  Dispatch's health fails at once instead of after three generic errors. */
+export class ApnsProviderKeyError extends Error {
+  readonly dispatchFailure = "credentials";
+  constructor(cause: unknown) {
+    super(
+      "[dispatch-apns] the .p8 private key could not sign a provider token",
+      { cause },
+    );
+    this.name = "ApnsProviderKeyError";
   }
 }
 
@@ -201,15 +270,18 @@ export const createApnsAdapter = (
     const issuedAt = Math.floor(clock() / 1_000);
     if (cachedToken && issuedAt - cachedToken.issuedAt < TOKEN_REFRESH_SECONDS)
       return cachedToken.value;
-    cachedToken = {
-      issuedAt,
-      value: createApnsProviderToken({
+    let value: string;
+    try {
+      value = createApnsProviderToken({
         issuedAt,
         keyId: options.keyId,
         privateKey: options.privateKey,
         teamId: options.teamId,
-      }),
-    };
+      });
+    } catch (error) {
+      throw new ApnsProviderKeyError(error);
+    }
+    cachedToken = { issuedAt, value };
 
     return cachedToken.value;
   };
