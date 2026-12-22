@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-aws-end-user-messaging",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "AWS End User Messaging SMS, MMS, RCS, Notify, and WhatsApp adapter for @absolutejs/dispatch.",
   "repository": {
     "type": "git",
