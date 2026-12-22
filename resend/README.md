@@ -81,6 +81,30 @@ Resend's `{ data, error }` response shape becomes:
 - `data.id` missing → `DispatchResult.id` is `undefined`,
   `result.provider` still `'resend'`.
 
+## Health
+
+Sending is watched by `@absolutejs/dispatch/health` (`dispatch_email`), so this
+adapter has no checks of its own. It tells those checks what each failure
+means: an error Resend answers with is thrown as a `ResendApiError` (which
+extends `ResendEffectInputError`) carrying Resend's error name as `code`, the
+HTTP `status` and `dispatchFailure`. The effect query driver throws the same.
+
+| Resend error | `dispatchFailure` |
+| --- | --- |
+| `missing_api_key`, `invalid_api_key`, `restricted_api_key` | `credentials` (fails at once) |
+| `invalid_from_address` | `sender` (fails at once) |
+| `daily_quota_exceeded`, `monthly_quota_exceeded` | `allowance` (fails at once) |
+| `rate_limit_exceeded` | `busy` |
+| `concurrent_idempotent_requests` | `person` (the same send is in flight; never counts) |
+| `application_error`, `internal_server_error` | `down` |
+| `security_error` | `refused` |
+
+Other errors, validation errors among them, are left to the status and text,
+which already tell one person's invalid address from the app's own mistake. A
+forged or malformed webhook is a decision, not a failure, so verification is
+not counted. Needs `@absolutejs/dispatch` 0.10.4 or later to read
+`dispatchFailure`.
+
 ## License
 
 [Apache 2.0](../LICENSE). Tier B substrate-adjacent under the

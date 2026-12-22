@@ -100,6 +100,65 @@ export const resendEffectAdapterDescriptor: EffectAdapterDescriptor = {
 
 export class ResendEffectInputError extends Error {}
 
+export type ResendFailureHint =
+  | "allowance"
+  | "busy"
+  | "credentials"
+  | "down"
+  | "person"
+  | "refused"
+  | "sender";
+
+/**
+ * What a Resend error name means for `@absolutejs/dispatch/health`, set as
+ * `dispatchFailure`. Names not listed (validation errors among them) are left
+ * to the status and text. https://resend.com/docs/api-reference/errors
+ */
+const RESEND_FAILURES: Readonly<Record<string, ResendFailureHint>> = {
+  application_error: "down",
+  concurrent_idempotent_requests: "person", // the same send is already in flight
+  daily_quota_exceeded: "allowance",
+  internal_server_error: "down",
+  invalid_api_key: "credentials",
+  invalid_from_address: "sender",
+  missing_api_key: "credentials",
+  monthly_quota_exceeded: "allowance",
+  rate_limit_exceeded: "busy",
+  restricted_api_key: "credentials",
+  security_error: "refused",
+};
+
+const field = (value: unknown, name: string) =>
+  value instanceof Object ? Reflect.get(value, name) : undefined;
+
+/** An error Resend answered with. `code` is Resend's error name, `status` its
+ *  HTTP status, and `dispatchFailure` what it means for Dispatch's health. It
+ *  extends `ResendEffectInputError`, so code catching that still does. */
+export class ResendApiError extends ResendEffectInputError {
+  readonly code: string | undefined;
+  readonly dispatchFailure: ResendFailureHint | undefined;
+  readonly status: number | undefined;
+  constructor(error: unknown, fallback: string) {
+    const message = field(error, "message");
+    const name = field(error, "name");
+    const status = field(error, "statusCode");
+    const code = typeof name === "string" ? name : undefined;
+    super(
+      typeof message === "string"
+        ? `[dispatch-resend] ${code === undefined ? "" : `${code}: `}${message}`
+        : `[dispatch-resend] ${fallback}`,
+    );
+    this.name = "ResendApiError";
+    this.code = code;
+    this.status =
+      typeof status === "number" && Number.isFinite(status)
+        ? status
+        : undefined;
+    this.dispatchFailure =
+      code === undefined ? undefined : RESEND_FAILURES[code];
+  }
+}
+
 /**
  * Minimal subset of Resend's `Resend` client we use. Declaring it
  * locally keeps `resend` a true peer dep — its types aren't required
@@ -237,13 +296,7 @@ export const createResendAdapter = (
           : undefined,
       );
       if (response.error !== undefined && response.error !== null) {
-        throw new Error(
-          typeof response.error === "object" &&
-          response.error !== null &&
-          "message" in response.error
-            ? String((response.error as { message: unknown }).message)
-            : `[dispatch-resend] Resend error: ${JSON.stringify(response.error)}`,
-        );
+        throw new ResendApiError(response.error, "Resend refused the email");
       }
       return {
         at: Date.now(),
@@ -424,11 +477,6 @@ const resendQueryApiKey = (
   return credential.value;
 };
 
-const responseError = (error: unknown) =>
-  record(error) && typeof error.message === "string"
-    ? error.message
-    : "Resend email query failed";
-
 export const createResendEffectQueryDriver = (
   clientForKey: (value: string) => ResendQueryClientLike,
 ): EffectAdapterQueryDriver => ({
@@ -452,7 +500,7 @@ export const createResendEffectQueryDriver = (
     if (context.signal.aborted)
       throw new ResendEffectInputError("Resend query was aborted");
     if (response.error !== undefined && response.error !== null)
-      throw new ResendEffectInputError(responseError(response.error));
+      throw new ResendApiError(response.error, "Resend email query failed");
     const data = response.data;
     if (!data || data.id !== reference.resourceId)
       throw new ResendEffectInputError(
