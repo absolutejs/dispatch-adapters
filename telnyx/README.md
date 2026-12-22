@@ -132,6 +132,56 @@ compliance. `inspectTelnyxMessagingReadiness()` checks the live Messaging
 Profile/webhook binding plus operator assertions for consent, durable storage,
 opt-out testing, carrier registration, and RCS approval.
 
+## Health
+
+Sending is watched by `@absolutejs/dispatch/health` (`dispatch_messaging`).
+The adapter tells it what each failure means by adding `dispatchFailure` to the
+Telnyx SDK's error (the error itself is rethrown, so `instanceof` checks keep
+working). Telnyx's own codes (`errors[].code`, mapped by `TELNYX_FAILURES`)
+come first:
+
+- `40300` (recipient sent STOP), `40310` and `40012` (invalid destination),
+  `40001`, `40004`, `40008` (not routable, rejected, undeliverable): `person`,
+  never counted.
+- `40010` (sender not registered), `40013`, `40305`, `40311` (invalid source,
+  from address or profile): `sender` (fails at once).
+- `40011` (sender rate): `busy`. `10009`: `credentials`. An insufficient
+  balance message: `allowance`.
+- Otherwise 401/403 are `credentials`, 429 `busy`, 5xx and lost connections
+  `down`, any other 400/422 `refused`.
+- A send already in flight, or an idempotency key reused with another payload,
+  is a decision about that send and never counted.
+
+What sending can't see is the profile itself: if its webhook URL changes, sends
+still go out but receipts, replies and opt-outs stop arriving.
+`@absolutejs/dispatch-telnyx/health` checks that:
+
+```ts
+import { createTelnyxReadinessHealthCheck } from "@absolutejs/dispatch-telnyx/health";
+
+createHealthChecker({
+  checks: [
+    createTelnyxReadinessHealthCheck({
+      client: telnyx,
+      messagingProfileId,
+      webhookUrl: "https://app.example.com/webhooks/telnyx/messaging",
+    }),
+  ],
+});
+```
+
+`telnyx_readiness` uses the live part of `inspectTelnyxMessagingReadiness`
+(profile enabled, webhook bound and, with `rcsAgentId`, the RCS agent
+attached), leaving out the launch attestations. It asks Telnyx at most once per
+`cacheMs` (default 10 min; a failed read is retried after 1 min). Refused
+credentials fail; a Telnyx that can't be read only warns. `@absolutejs/health`
+is an optional peer dependency, needed only for this entry point.
+
+Webhook events go through the `@absolutejs/reliability` inbox and idempotent
+sends through its operation store, both watched there. Forged webhooks are
+refusals and never counted. Needs `@absolutejs/dispatch` 0.10.4 or later to
+read `dispatchFailure`.
+
 ## License
 
 Apache-2.0.

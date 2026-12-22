@@ -147,7 +147,7 @@
     },
     "sinch": {
       "name": "@absolutejs/dispatch-sinch",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "@absolutejs/reliability": "^0.2.0",
@@ -178,7 +178,7 @@
     },
     "smsboosting": {
       "name": "@absolutejs/dispatch-smsboosting",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "@absolutejs/reliability": "^0.2.0",
@@ -207,6 +207,7 @@
         "@absolutejs/changelog": "^0.10.0",
         "@absolutejs/compliance": "0.7.2",
         "@absolutejs/dispatch": "0.10.0",
+        "@absolutejs/health": "0.7.0",
         "@types/bun": "1.3.14",
         "@types/pg": "8.20.3",
         "pg": "8.22.0",
@@ -217,10 +218,12 @@
       "peerDependencies": {
         "@absolutejs/compliance": ">=0.7.0 <0.8.0",
         "@absolutejs/dispatch": ">=0.7.0 <0.11.0",
+        "@absolutejs/health": ">=0.6.0 <0.8.0",
         "telnyx": ">=7.0.0 <8",
       },
       "optionalPeers": [
         "@absolutejs/compliance",
+        "@absolutejs/health",
       ],
     },
     "twilio": {
