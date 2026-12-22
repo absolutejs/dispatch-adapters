@@ -25,15 +25,69 @@ export type CreateFcmAdapterOptions = {
 
 export type FcmTargetType = "condition" | "token" | "topic";
 
+export type FcmFailureHint =
+  | "busy"
+  | "credentials"
+  | "down"
+  | "person"
+  | "refused";
+
+/**
+ * What an FCM error code means for `@absolutejs/dispatch/health`, set as
+ * `dispatchFailure`. https://firebase.google.com/docs/reference/fcm/rest/v1/ErrorCode
+ */
+const FCM_FAILURES: Readonly<Record<string, FcmFailureHint>> = {
+  INTERNAL: "down",
+  PERMISSION_DENIED: "credentials",
+  QUOTA_EXCEEDED: "busy",
+  SENDER_ID_MISMATCH: "credentials", // the token belongs to another project
+  THIRD_PARTY_AUTH_ERROR: "credentials", // the APNs or web push key on file
+  UNAUTHENTICATED: "credentials",
+  UNAVAILABLE: "down",
+  UNREGISTERED: "person",
+};
+
+const fcmFailure = (
+  code: string | undefined,
+  message: string,
+  status: number,
+): FcmFailureHint | undefined => {
+  const known = code === undefined ? undefined : FCM_FAILURES[code];
+  if (known !== undefined) return known;
+  // FCM answers a malformed or stale device token with INVALID_ARGUMENT, the
+  // same code as a malformed message: only the text tells them apart.
+  if (code === "INVALID_ARGUMENT")
+    return /registration token|device token|\btoken\b.*not.*valid/iu.test(
+      message,
+    )
+      ? "person"
+      : "refused";
+  if (status >= 500) return "down";
+
+  return undefined;
+};
+
 export class FcmDispatchError extends Error {
   readonly code?: string;
+  /** What `code` means for Dispatch's health (`@absolutejs/dispatch` 0.10.4+). */
+  readonly dispatchFailure: FcmFailureHint | undefined;
   readonly status: number;
 
   constructor(input: { code?: string; message: string; status: number }) {
     super(input.message);
     this.name = "FcmDispatchError";
     this.code = input.code;
+    this.dispatchFailure = fcmFailure(input.code, input.message, input.status);
     this.status = input.status;
+  }
+}
+
+/** Google auth gave no access token: a credentials problem. */
+export class FcmAuthError extends Error {
+  readonly dispatchFailure = "credentials";
+  constructor(message: string, cause?: unknown) {
+    super(message, cause === undefined ? undefined : { cause });
+    this.name = "FcmAuthError";
   }
 }
 
@@ -95,7 +149,8 @@ const accessTokenFor = async (auth: GoogleAuthLike) => {
   const client = await auth.getClient();
   const result = await client.getAccessToken();
   const token = typeof result === "string" ? result : result?.token;
-  if (!token) throw new Error("[dispatch-fcm] Google auth returned no token");
+  if (!token)
+    throw new FcmAuthError("[dispatch-fcm] Google auth returned no token");
 
   return token;
 };

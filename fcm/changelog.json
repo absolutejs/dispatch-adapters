@@ -5,6 +5,22 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "Failures tell Dispatch's health what they mean: FcmDispatchError carries dispatchFailure read from FCM's error code, so an invalid registration token (INVALID_ARGUMENT) never counts against the app while a malformed message is a refusal, and the APNs or web push key on file (THIRD_PARTY_AUTH_ERROR) fails as credentials. Google auth without a token throws FcmAuthError (credentials).",
+					"symbols": [
+						"FcmDispatchError",
+						"FcmAuthError",
+						"FcmFailureHint",
+						"createFcmAdapter"
+					]
+				}
+			],
+			"date": "2026-12-21",
+			"version": "0.2.5"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Extend the supported Dispatch peer range through 0.10."
 				}
