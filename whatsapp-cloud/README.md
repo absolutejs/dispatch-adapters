@@ -25,3 +25,22 @@ Supply an access token with WhatsApp Business messaging permission for the confi
 ## Receiving events
 
 Subscribe the Meta app to the WhatsApp Business Account's messages field. For GET verification, pass the query parameters and configured verification token to verifyWhatsAppChallenge and return the challenge as plain text on success, or HTTP 403 for null. For POST, pass the original request body bytes, X-Hub-Signature-256 header, Meta app secret, and configured phone number ID to decodeWhatsAppWebhook. Reject invalid signatures. The decoder emits incoming text and delivery status events for that phone number and skips other message types. Persist the results before acknowledging, and deduplicate retries using provider and eventId. Sending has no automatic retries or idempotency guarantee. Personal-account history is outside this adapter's scope.
+
+## Health
+
+Sending is watched by `@absolutejs/dispatch/health` (`dispatch_messaging`), so
+this adapter has no checks of its own. A refused send throws
+`WhatsAppCloudError` (same message as before, plus `status`, Meta's `code` and
+`dispatchFailure`), mapped by `WHATSAPP_CLOUD_FAILURES`:
+
+- `190` (expired token), `10`, `200`–`299`, `131005`, `131031`: `credentials`
+  (fails at once). `131042` (payment problem): `allowance`.
+- `368`, `131045`, `131048`, `133010` (number blocked or not registered):
+  `sender`.
+- `4`, `80007`, `130429`, `131056`: `busy`. `1`, `2`, `131000`, `131016`: `down`.
+- `131026` (recipient can't receive it), `131049`: `person`, never counted.
+- `131047` (outside the 24-hour window), template errors (`132xxx`), invalid
+  parameters and media errors: `refused`.
+
+Webhooks are decoded in the request; a forged one throws and is never counted.
+Needs `@absolutejs/dispatch` 0.10.4 or later to read `dispatchFailure`.
