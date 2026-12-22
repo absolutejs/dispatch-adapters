@@ -1,3 +1,4 @@
+import { watchTwilioStore } from "./healthLog";
 import type {
   MessagingConsentEvent,
   MessagingDeliveryEvent,
@@ -154,7 +155,7 @@ export const classifyTwilioStatusTransition = (
 };
 
 /** Development/test store. Production readiness intentionally rejects it. */
-export const createMemoryTwilioLifecycleStore = (
+const createUnwatchedMemoryTwilioLifecycleStore = (
   options: TwilioLifecycleRetentionOptions = {},
 ): TwilioLifecycleStore => {
   const now = options.now ?? Date.now;
@@ -308,3 +309,11 @@ export const createMemoryTwilioLifecycleStore = (
     },
   };
 };
+
+export const createMemoryTwilioLifecycleStore = (
+  ...args: Parameters<typeof createUnwatchedMemoryTwilioLifecycleStore>
+): ReturnType<typeof createUnwatchedMemoryTwilioLifecycleStore> =>
+  watchTwilioStore(
+    "memory-lifecycle",
+    createUnwatchedMemoryTwilioLifecycleStore(...args),
+  );

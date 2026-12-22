@@ -5,6 +5,33 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Add `@absolutejs/dispatch-twilio/health`: checks for the package's own lifecycle, Event Streams and idempotency stores, the app's event handling, and keyed sends left with an unknown outcome. Twilio SDK errors and `TwilioSendError` carry `dispatchFailure` from Twilio's error codes, so dispatch health tells STOP replies, unusable senders, trial limits and outages apart. `createTwilioEventStreamProcessor` checks `publicUrl` when created instead of refusing every event.",
+					"symbols": [
+						"createTwilioHealthChecks",
+						"TWILIO_FAILURES",
+						"TwilioFailure",
+						"TwilioSendError",
+						"TwilioIdempotencyInFlightError",
+						"TwilioIdempotencyConflictError",
+						"createTwilioEventStreamProcessor",
+						"deliverTwilioWebhookEvent",
+						"createMemoryTwilioEventStreamStore",
+						"createPostgresTwilioEventStreamStore",
+						"createMemoryTwilioIdempotencyStore",
+						"createPostgresTwilioIdempotencyStore",
+						"createMemoryTwilioLifecycleStore",
+						"createPostgresTwilioLifecycleStore",
+						"manifest"
+					]
+				}
+			],
+			"date": "2026-12-21",
+			"version": "0.7.6"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Extend the supported Dispatch peer range through 0.10."
 				}

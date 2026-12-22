@@ -1,3 +1,4 @@
+import { recordTwilioCall, watchTwilioStore } from "./healthLog";
 import twilio from "twilio";
 import type { TwilioPostgresPool } from "./postgresLifecycle";
 import { TwilioWebhookError } from "./webhooks";
@@ -53,7 +54,7 @@ const validateStoreOptions = (options: TwilioEventStreamStoreOptions) => {
   return { claimTtlMs, retentionMs };
 };
 
-export const createMemoryTwilioEventStreamStore = (
+const createUnwatchedMemoryTwilioEventStreamStore = (
   options: TwilioEventStreamStoreOptions = {},
 ): TwilioEventStreamStore => {
   const { claimTtlMs, retentionMs } = validateStoreOptions(options);
@@ -161,7 +162,7 @@ CREATE INDEX IF NOT EXISTS absolute_twilio_event_stream_expiry_idx
   ON absolute_twilio_event_stream_inbox (expires_at_ms);
 `;
 
-export const createPostgresTwilioEventStreamStore = (
+const createUnwatchedPostgresTwilioEventStreamStore = (
   pool: TwilioPostgresPool,
   options: TwilioEventStreamStoreOptions = {},
 ): TwilioEventStreamStore => {
@@ -313,9 +314,14 @@ export type CreateTwilioEventStreamHandlerOptions = {
   maxBodyBytes?: number;
 };
 
-export const createTwilioEventStreamProcessor =
-  (options: CreateTwilioEventStreamHandlerOptions) =>
-  async (request: Request) => {
+export const createTwilioEventStreamProcessor = (
+  options: CreateTwilioEventStreamHandlerOptions,
+) => {
+  // Checked once, as the webhook processor does: a wrong URL refuses every
+  // event, so it should stop the app starting, not fail each request.
+  if (new URL(options.publicUrl).protocol !== "https:")
+    throw new TwilioWebhookError("publicUrl must use HTTPS", 500);
+  return async (request: Request) => {
     if (request.method !== "POST")
       throw new TwilioWebhookError("Event Streams requires POST", 405);
     if (
@@ -342,8 +348,6 @@ export const createTwilioEventStreamProcessor =
       throw new TwilioWebhookError("invalid Event Streams credentials", 403);
     }
     const configured = new URL(options.publicUrl);
-    if (configured.protocol !== "https:")
-      throw new TwilioWebhookError("publicUrl must use HTTPS", 500);
     configured.search = new URL(request.url).search;
     if (
       !tokens.some((token) =>
@@ -363,7 +367,9 @@ export const createTwilioEventStreamProcessor =
       results.push(claim);
       if (claim.claimToken === undefined) continue;
       try {
-        await options.onEvent(event);
+        await recordTwilioCall("handlers", `event-stream.${event.type}`, () =>
+          options.onEvent(event),
+        );
         await options.store.complete(event.id, claim.claimToken);
       } catch (error) {
         await options.store.release(event.id, claim.claimToken);
@@ -372,6 +378,7 @@ export const createTwilioEventStreamProcessor =
     }
     return results;
   };
+};
 
 export const createTwilioEventStreamHandler = (
   options: CreateTwilioEventStreamHandlerOptions,
@@ -408,7 +415,11 @@ export const drainTwilioEventStreamInbox = async (
   const errors: Array<{ error: unknown; eventId: string }> = [];
   for (const item of work) {
     try {
-      await options.onEvent(item.event);
+      await recordTwilioCall(
+        "handlers",
+        `event-stream.${item.event.type}`,
+        () => options.onEvent(item.event),
+      );
       await options.store.complete(item.event.id, item.claimToken);
       completed += 1;
     } catch (error) {
@@ -418,3 +429,19 @@ export const drainTwilioEventStreamInbox = async (
   }
   return { claimed: work.length, completed, errors };
 };
+
+export const createMemoryTwilioEventStreamStore = (
+  ...args: Parameters<typeof createUnwatchedMemoryTwilioEventStreamStore>
+): ReturnType<typeof createUnwatchedMemoryTwilioEventStreamStore> =>
+  watchTwilioStore(
+    "memory-event-stream",
+    createUnwatchedMemoryTwilioEventStreamStore(...args),
+  );
+
+export const createPostgresTwilioEventStreamStore = (
+  ...args: Parameters<typeof createUnwatchedPostgresTwilioEventStreamStore>
+): ReturnType<typeof createUnwatchedPostgresTwilioEventStreamStore> =>
+  watchTwilioStore(
+    "event-stream",
+    createUnwatchedPostgresTwilioEventStreamStore(...args),
+  );

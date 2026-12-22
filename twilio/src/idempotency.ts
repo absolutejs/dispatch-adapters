@@ -1,3 +1,4 @@
+import { watchTwilioStore } from "./healthLog";
 import { createHash } from "node:crypto";
 import type { MessagingDispatchResult } from "@absolutejs/dispatch";
 import type { TwilioPostgresPool } from "./postgresLifecycle";
@@ -46,6 +47,8 @@ export type TwilioIdempotencyStore = {
 
 export class TwilioIdempotencyConflictError extends Error {
   override name = "TwilioIdempotencyConflictError";
+  /** A decision about this send, not Twilio failing: never counted. */
+  readonly dispatchFailure = "person";
 }
 
 export class TwilioIdempotencyIndeterminateError extends Error {
@@ -81,7 +84,7 @@ type MemoryEntry = {
   token?: string;
 };
 
-export const createMemoryTwilioIdempotencyStore =
+const createUnwatchedMemoryTwilioIdempotencyStore =
   (): TwilioIdempotencyStore => {
     const entries = new Map<string, MemoryEntry>();
     return {
@@ -160,7 +163,7 @@ CREATE TABLE IF NOT EXISTS absolute_twilio_send_idempotency_v2 (
 );
 `;
 
-export const createPostgresTwilioIdempotencyStore = (
+const createUnwatchedPostgresTwilioIdempotencyStore = (
   pool: TwilioPostgresPool,
   options: { claimTtlMs?: number; now?: () => number } = {},
 ): TwilioIdempotencyStore => {
@@ -296,3 +299,19 @@ export const createPostgresTwilioIdempotencyStore = (
     },
   };
 };
+
+export const createMemoryTwilioIdempotencyStore = (
+  ...args: Parameters<typeof createUnwatchedMemoryTwilioIdempotencyStore>
+): ReturnType<typeof createUnwatchedMemoryTwilioIdempotencyStore> =>
+  watchTwilioStore(
+    "memory-idempotency",
+    createUnwatchedMemoryTwilioIdempotencyStore(...args),
+  );
+
+export const createPostgresTwilioIdempotencyStore = (
+  ...args: Parameters<typeof createUnwatchedPostgresTwilioIdempotencyStore>
+): ReturnType<typeof createUnwatchedPostgresTwilioIdempotencyStore> =>
+  watchTwilioStore(
+    "idempotency",
+    createUnwatchedPostgresTwilioIdempotencyStore(...args),
+  );
