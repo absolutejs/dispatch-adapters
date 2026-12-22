@@ -237,6 +237,47 @@ The report checks account/service binding, webhook configuration, sender pools,
 A2P attachment, durable storage, consent, policy disclosures, RCS approval, and
 opt-out testing. Its scope is always `operational-not-legal-certification`.
 
+## Health
+
+Sending is watched by `@absolutejs/dispatch/health` (`dispatch_messaging`).
+The adapter tells it what each failure means through `dispatchFailure`, added
+to the Twilio SDK's `RestException` (rethrown as it is) and set on
+`TwilioSendError`. Twilio's error codes (`TWILIO_FAILURES`) come first:
+
+- `21610` (recipient replied STOP), `21211`, `21612`, `21614`, `30003`–`30006`:
+  `person`, never counted.
+- `21212`, `21606`, `21659`, `21660`, `21703`, `30034` (unusable or unregistered
+  sender): `sender` (fails at once). `21608` (trial account): `allowance`.
+- `20003`, `20005`, `30002`: `credentials`. `20429`, `21611`, `30001`: `busy`.
+  `21408`, `21617`, `30007`, `63016`: `refused`. `30008`: `down`.
+- Otherwise 401/403 are `credentials`, 429 `busy`, 5xx `down`, any other 4xx
+  `refused`. A send already in flight, or a key reused with another payload, is
+  never counted.
+
+The package's own stores and consumers have checks in
+`@absolutejs/dispatch-twilio/health`. Nothing needs wiring: the stores made by
+`createMemory…`/`createPostgres…` and the webhook and Event Streams consumers
+record as they run.
+
+```ts
+import { createTwilioHealthChecks } from "@absolutejs/dispatch-twilio/health";
+
+const checker = createHealthChecker({ checks: createTwilioHealthChecks() });
+```
+
+| Check | Fails when |
+| --- | --- |
+| `twilio_store` | The lifecycle, Event Streams or idempotency store can't be reached, refuses the app's role or credentials, or its tables are missing. |
+| `twilio_handlers` | The app keeps failing to handle status callbacks, replies, opt-outs or Event Streams events (keyed by event kind or type). |
+| `twilio_operations` | Keyed sends are left with an unknown outcome because a worker stopped mid-way. |
+
+A stale claim, a duplicate event, a conflicting idempotency payload and forged
+or malformed webhooks are answers, never failures. `createTwilioEventStreamProcessor`
+now checks that `publicUrl` uses HTTPS when it is created, as the webhook
+processor does, instead of refusing every event. `@absolutejs/health` is an
+optional peer dependency, needed only for this entry point. Needs
+`@absolutejs/dispatch` 0.10.4 or later to read `dispatchFailure`.
+
 ## License
 
 [Apache 2.0](../LICENSE).

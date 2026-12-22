@@ -1,3 +1,4 @@
+import { recordTwilioProblem, recordTwilioSuccess } from "./healthLog";
 import type {
   MessagingAdapter,
   MessagingDispatchResult,
@@ -76,18 +77,97 @@ export class TwilioConfigurationError extends Error {
   override name = "TwilioConfigurationError";
 }
 
+/** What a failure says about the app's setup, read by `@absolutejs/dispatch`
+ *  health: `"person"` is the recipient's problem, never the app's. */
+export type TwilioFailure =
+  | "allowance"
+  | "busy"
+  | "credentials"
+  | "down"
+  | "person"
+  | "refused"
+  | "sender";
+
+/* Twilio error codes (twilio.com/docs/api/errors). */
+export const TWILIO_FAILURES: Readonly<Record<number, TwilioFailure>> = {
+  20003: "credentials", // authentication failed
+  20005: "credentials", // account not active
+  20429: "busy", // too many requests
+  21211: "person", // invalid To number
+  21212: "sender", // invalid From number
+  21408: "refused", // region not enabled in geo permissions
+  21606: "sender", // From can't send SMS
+  21608: "allowance", // trial account: unverified recipient
+  21610: "person", // recipient replied STOP
+  21611: "busy", // From has too many queued messages
+  21612: "person", // can't route to this number
+  21614: "person", // To isn't a mobile number
+  21617: "refused", // body too long
+  21659: "sender", // From isn't on this account
+  21660: "sender", // From doesn't match the account
+  21703: "sender", // Messaging Service has no senders
+  30001: "busy", // queue overflow
+  30002: "credentials", // account suspended
+  30003: "person", // unreachable handset
+  30004: "person", // message blocked by the recipient
+  30005: "person", // unknown destination
+  30006: "person", // landline or unreachable carrier
+  30007: "refused", // carrier filtering
+  30008: "down", // unknown carrier error
+  30034: "sender", // unregistered 10DLC sender
+  63016: "refused", // WhatsApp outside the 24-hour window
+};
+
+const twilioFailure = (
+  code: unknown,
+  status: unknown,
+  message: string,
+): TwilioFailure | undefined => {
+  const known = typeof code === "number" ? TWILIO_FAILURES[code] : undefined;
+  if (known) return known;
+  if (/insufficient (?:funds|balance)|balance is too low/iu.test(message))
+    return "allowance";
+  if (status === 401 || status === 403) return "credentials";
+  if (status === 429) return "busy";
+  if (typeof status === "number" && status >= 500) return "down";
+  if (typeof status === "number" && status >= 400) return "refused";
+  return undefined;
+};
+
+/* Says what a Twilio SDK error (RestException: `status`, `code`) means
+ * without replacing it, so callers' checks keep working. */
+const annotated = (error: unknown) => {
+  if (!(error instanceof Error) || "dispatchFailure" in error) return error;
+  const failure = twilioFailure(
+    Reflect.get(error, "code"),
+    Reflect.get(error, "status"),
+    error.message,
+  );
+  if (failure)
+    Object.defineProperty(error, "dispatchFailure", {
+      configurable: true,
+      value: failure,
+    });
+  return error;
+};
+
 export class TwilioSendError extends Error {
   readonly code: number;
+  readonly dispatchFailure: TwilioFailure;
 
   constructor(code: number, message?: string | null) {
     super(`Twilio error ${code}: ${message ?? "(no message)"}`);
     this.name = "TwilioSendError";
     this.code = code;
+    this.dispatchFailure =
+      twilioFailure(code, undefined, message ?? "") ?? "refused";
   }
 }
 
 export class TwilioIdempotencyInFlightError extends Error {
   override name = "TwilioIdempotencyInFlightError";
+  /** A decision about this send, not Twilio failing: never counted. */
+  readonly dispatchFailure = "person";
 }
 
 const E164 = /^\+[1-9]\d{1,14}$/;
@@ -385,7 +465,10 @@ export const createTwilioAdapter = (
           "a send with this account, tenant, and idempotency key is already in flight",
         );
       }
+      if (claim?.disposition === "claimed")
+        recordTwilioSuccess("operations", "send");
       if (claim?.disposition === "indeterminate") {
+        recordTwilioProblem("operations", "send", "indeterminate");
         throw new TwilioIdempotencyIndeterminateError(
           "Twilio may have accepted this send; reconcile it before retrying with a new key",
         );
@@ -422,14 +505,14 @@ export const createTwilioAdapter = (
               declined: true,
             });
           confirmedDeclines.add(error);
-          throw error;
+          throw annotated(error);
         }
         if (scope !== undefined && claimToken !== undefined) {
           await options
             .idempotencyStore!.markIndeterminate(scope, claimToken)
             .catch(() => undefined);
         }
-        throw error;
+        throw annotated(error);
       }
       if (response.errorCode !== null && response.errorCode !== undefined) {
         if (scope !== undefined && claimToken !== undefined) {

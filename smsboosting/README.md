@@ -35,6 +35,22 @@ Mount `createSmsBoostingReportHandler({ account, inbox, verify })` on a PUT rout
 
 [SMSBoosting gateway reference](https://smsboosting.com/api-support/)
 
+## Health
+
+Sending is watched by `@absolutejs/dispatch/health` (`dispatch_messaging`), so
+this adapter has no checks of its own. Its errors carry `dispatchFailure`, from
+the gateway's documented status codes (`SMSBOOSTING_FAILURES`):
+
+- `-1` auth error, `-2` IP restricted, `-13` user locked: `credentials` (fail at once).
+- `-10` insufficient channel balance: `allowance` (fails at once; still failover-eligible).
+- `-8` empty number, `-9` invalid number: `person`, never counted.
+- Content refusals (`-3` to `-7`) and undocumented codes: `refused`.
+- `SmsBoostingHttpError`: 5xx or no answer at all is `down`, 401/403 `credentials`, 429 `busy`.
+
+Report callbacks go through the `@absolutejs/reliability` webhook inbox and
+keyed sends through its operation store, both watched there. Needs
+`@absolutejs/dispatch` 0.10.4 or later to read `dispatchFailure`.
+
 ## Dispatch 0.10 migration
 
 Stop all 0.1 workers, apply WEBHOOK_INBOX_POSTGRES_MIGRATION_0_2 once in a transaction and review unfinished deliveries. Use Reliability 0.2 stores. Drain only trusted streams and reconcile every effect before replay. Report timestamps use the 14-digit provider timestamp as UTC. Reconcile old report payloads that used receipt time before redelivery.

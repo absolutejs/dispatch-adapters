@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "changed",
+					"summary": "Documents its health: Dispatch's own checks already watch the subscription store (dispatch_push_devices) and the fan-out claim store (dispatch_receipts), so the package needs none of its own."
+				}
+			],
+			"date": "2026-12-21",
+			"version": "0.3.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "breaking",
 					"migration": {
 						"instruction": "Upgrade the operation store to Reliability 0.2. Configure a positive integer lease covering delivery. Reconcile uncertain outcomes before resending.",

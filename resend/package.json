@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-resend",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "Resend-backed EmailAdapter with credential-safe installed effects, signed evidence, and reference-gated query recovery.",
   "repository": {
     "type": "git",

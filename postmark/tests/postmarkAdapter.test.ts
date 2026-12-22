@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { createDispatcher } from "@absolutejs/dispatch";
-import { createPostmarkAdapter, type PostmarkClientLike } from "../src/index";
+import {
+  createPostmarkAdapter,
+  PostmarkSendError,
+  type PostmarkClientLike,
+} from "../src/index";
 
 const makeMockPostmark = () => {
   const calls: Array<Parameters<PostmarkClientLike["sendEmail"]>[0]> = [];
@@ -223,5 +227,95 @@ describe("createPostmarkAdapter", () => {
     });
     expect(mock.calls[0]!.Tag).toBe("always");
     expect(mock.calls[0]!.Metadata).toEqual({ static: "yes" });
+  });
+});
+
+describe("what a Postmark failure means for health", () => {
+  const failingWith = (error: unknown) =>
+    createPostmarkAdapter({
+      client: {
+        sendEmail: async () => {
+          throw error;
+        },
+      },
+      defaultFrom: "sender@acme.io",
+    });
+  const sendTo = async (adapter: ReturnType<typeof createPostmarkAdapter>) => {
+    try {
+      await adapter.send({
+        subject: "Hi",
+        text: "Hi",
+        to: "alice@example.com",
+      });
+    } catch (error) {
+      return error;
+    }
+    throw new Error("expected the send to fail");
+  };
+
+  test("the client's error code decides, not its 422 status", async () => {
+    const inactive = await sendTo(
+      failingWith(
+        Object.assign(new Error("Inactive recipient"), {
+          code: 406,
+          statusCode: 422,
+        }),
+      ),
+    );
+    expect(inactive).toBeInstanceOf(PostmarkSendError);
+    expect(inactive).toMatchObject({
+      code: 406,
+      dispatchFailure: "person",
+      status: 422,
+    });
+    expect(String(inactive)).toContain("Postmark ErrorCode 406");
+
+    const credits = await sendTo(
+      failingWith(
+        Object.assign(new Error("Not allowed to send"), {
+          code: 405,
+          statusCode: 422,
+        }),
+      ),
+    );
+    expect(credits).toMatchObject({ dispatchFailure: "allowance" });
+
+    const token = await sendTo(
+      failingWith(
+        Object.assign(new Error("Bad token"), { code: 10, statusCode: 401 }),
+      ),
+    );
+    expect(token).toMatchObject({ dispatchFailure: "credentials" });
+  });
+
+  test("an ErrorCode in the response is mapped the same way", async () => {
+    const adapter = createPostmarkAdapter({
+      client: {
+        sendEmail: async () => ({ ErrorCode: 400, Message: "No signature" }),
+      },
+      defaultFrom: "sender@acme.io",
+    });
+    expect(await sendTo(adapter)).toMatchObject({
+      code: 400,
+      dispatchFailure: "sender",
+    });
+  });
+
+  test("an unlisted code leaves the meaning to the status", async () => {
+    expect(
+      await sendTo(
+        failingWith(
+          Object.assign(new Error("Attachment"), {
+            code: 411,
+            statusCode: 422,
+          }),
+        ),
+      ),
+    ).toMatchObject({ code: 411, dispatchFailure: undefined, status: 422 });
+  });
+
+  test("a network failure is passed through untouched", async () => {
+    const offline = new TypeError("fetch failed");
+    expect(await sendTo(failingWith(offline))).toBe(offline);
   });
 });

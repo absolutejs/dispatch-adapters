@@ -1,3 +1,4 @@
+import { watchTwilioStore } from "./healthLog";
 import {
   classifyTwilioStatusTransition,
   type TwilioLifecycleClaim,
@@ -54,7 +55,7 @@ CREATE INDEX IF NOT EXISTS absolute_twilio_webhook_expiry_idx
   ON absolute_twilio_webhook_events_v2 (expires_at_ms);
 `;
 
-export const createPostgresTwilioLifecycleStore = (
+const createUnwatchedPostgresTwilioLifecycleStore = (
   pool: TwilioPostgresPool,
   options: TwilioLifecycleRetentionOptions = {},
 ): TwilioLifecycleStore => {
@@ -302,3 +303,11 @@ export const createPostgresTwilioLifecycleStore = (
     },
   };
 };
+
+export const createPostgresTwilioLifecycleStore = (
+  ...args: Parameters<typeof createUnwatchedPostgresTwilioLifecycleStore>
+): ReturnType<typeof createUnwatchedPostgresTwilioLifecycleStore> =>
+  watchTwilioStore(
+    "lifecycle",
+    createUnwatchedPostgresTwilioLifecycleStore(...args),
+  );

@@ -1,3 +1,4 @@
+import { recordTwilioCall as recordCall } from "./healthLog";
 import twilio from "twilio";
 import type {
   MessagingConsentLedger,
@@ -254,7 +255,19 @@ const readForm = async (request: Request, maxBodyBytes: number) => {
   return params;
 };
 
-export const deliverTwilioWebhookEvent = async (
+/* The consumer's outcome for one event, by kind. */
+const recordHandled = <Result>(key: string, run: () => Promise<Result>) =>
+  recordCall("handlers", key, run);
+
+export const deliverTwilioWebhookEvent = (
+  event: TwilioWebhookEvent,
+  options: TwilioWebhookConsumerOptions,
+) =>
+  recordHandled(`webhook.${event.kind}`, () =>
+    deliverUnwatched(event, options),
+  );
+
+const deliverUnwatched = async (
   event: TwilioWebhookEvent,
   options: TwilioWebhookConsumerOptions,
 ) => {

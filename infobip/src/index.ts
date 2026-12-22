@@ -49,16 +49,109 @@ export type CreateInfobipAdapterOptions = {
   validateBeforeSend?: boolean;
 };
 
+/** What a failure says about the app's setup, read by `@absolutejs/dispatch`
+ *  health: `"person"` is the recipient's problem, never the app's. */
+type InfobipFailure =
+  | "allowance"
+  | "busy"
+  | "credentials"
+  | "down"
+  | "error"
+  | "person"
+  | "refused"
+  | "sender";
+
+/* Infobip's rejection statuses (group REJECTED), by name. */
+export const INFOBIP_REJECTIONS: Readonly<Record<string, InfobipFailure>> = {
+  REJECTED_DESTINATION: "person",
+  REJECTED_DESTINATION_NOT_REGISTERED: "person",
+  REJECTED_DND: "person",
+  REJECTED_FLOODING_FILTER: "busy",
+  REJECTED_INVALID_DESTINATION: "person",
+  REJECTED_NETWORK: "person",
+  REJECTED_NOT_ENOUGH_CREDITS: "allowance",
+  REJECTED_PREFIX_MISSING: "person",
+  REJECTED_PREPAID_PACKAGE_EXPIRED: "allowance",
+  REJECTED_ROUTE_NOT_AVAILABLE: "refused",
+  REJECTED_SENDER: "sender",
+  REJECTED_SOURCE: "sender",
+  REJECTED_SYSTEM_ERROR: "down",
+};
+
+const recipientProblem =
+  /\b(?:destination|recipient|phone number|msisdn|to)\b[^.]*\b(?:invalid|not valid|missing|unknown|blocked|unsubscribed|opted out)\b|\binvalid\b[^.]*\b(?:destination|recipient|phone number|msisdn)\b/iu;
+
+const text = (value: unknown): string => {
+  if (typeof value === "string") return value;
+  if (typeof value !== "object" || value === null) return "";
+  return Object.values(value).map(text).join(" ");
+};
+
+const infobipFailure = (status: number, body: unknown): InfobipFailure => {
+  if (status === 401 || status === 403) return "credentials";
+  if (status === 402) return "allowance";
+  if (status === 429) return "busy";
+  if (status >= 500) return "down";
+  const said = text(body);
+  if (/NOT[_ ]ENOUGH[_ ]CREDITS?|insufficient (?:funds|balance|credits?)/iu.test(said))
+    return "allowance";
+  if (
+    /\bsender\b[^.]*\b(?:invalid|not allowed|not registered|unknown)\b/iu.test(
+      said,
+    )
+  )
+    return "sender";
+  if (recipientProblem.test(said)) return "person";
+  return "refused";
+};
+
 export class InfobipApiError extends Error {
   readonly body: unknown;
   readonly status: number;
+  readonly dispatchFailure: InfobipFailure;
   constructor(status: number, body: unknown) {
     super(`[dispatch-infobip] API request failed with HTTP ${status}`);
     this.name = "InfobipApiError";
     this.status = status;
     this.body = body;
+    this.dispatchFailure = infobipFailure(status, body);
   }
 }
+
+/** Infobip took the request but rejected the message: `reason` is its
+ *  status name, such as `REJECTED_NOT_ENOUGH_CREDITS`. */
+export class InfobipRejectedError extends Error {
+  readonly reason: string;
+  readonly messageId: string | undefined;
+  readonly dispatchFailure: InfobipFailure;
+  constructor(reason: string, description: string, messageId?: string) {
+    super(
+      `[dispatch-infobip] message rejected: ${reason}${description ? ` (${description})` : ""}`,
+    );
+    this.name = "InfobipRejectedError";
+    this.reason = reason;
+    this.messageId = messageId;
+    this.dispatchFailure =
+      INFOBIP_REJECTIONS[reason] ??
+      (recipientProblem.test(description) ? "person" : "refused");
+  }
+}
+
+/* A message Infobip answered for but put in its REJECTED group. */
+const rejection = (first: unknown) => {
+  if (typeof first !== "object" || first === null) return undefined;
+  const status = Reflect.get(first, "status");
+  if (typeof status !== "object" || status === null) return undefined;
+  const group = String(Reflect.get(status, "groupName") ?? "");
+  const groupId = Reflect.get(status, "groupId");
+  if (group.toUpperCase() !== "REJECTED" && groupId !== 5) return undefined;
+  const messageId = Reflect.get(first, "messageId");
+  return new InfobipRejectedError(
+    String(Reflect.get(status, "name") ?? "REJECTED"),
+    String(Reflect.get(status, "description") ?? ""),
+    typeof messageId === "string" ? messageId : undefined,
+  );
+};
 
 const CHANNELS: Partial<Record<MessagingTransport, string>> = {
   "apple-messages": "APPLE_MFB",
@@ -237,6 +330,8 @@ export const createInfobipAdapter = (
       const response = await post("/messages-api/1/messages", payload);
       const responses = response?.messages;
       const first = Array.isArray(responses) ? responses[0] : undefined;
+      const rejected = rejection(first);
+      if (rejected) throw rejected;
       const id =
         typeof first === "object" && first !== null && "messageId" in first
           ? String((first as Record<string, unknown>).messageId)

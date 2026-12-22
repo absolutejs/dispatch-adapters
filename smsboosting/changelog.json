@@ -5,6 +5,22 @@
 		{
 			"changes": [
 				{
+					"kind": "changed",
+					"summary": "SMSBoosting errors carry `dispatchFailure` from the gateway's documented status codes, so dispatch health tells an auth error, an empty balance and an invalid number apart. HTTP failures and an unreachable gateway are now `SmsBoostingHttpError` (same messages).",
+					"symbols": [
+						"SmsBoostingApiError",
+						"SmsBoostingHttpError",
+						"SMSBOOSTING_FAILURES",
+						"SmsBoostingFailure"
+					]
+				}
+			],
+			"date": "2026-12-21",
+			"version": "0.2.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "breaking",
 					"migration": {
 						"instruction": "Stop all 0.1 workers, apply WEBHOOK_INBOX_POSTGRES_MIGRATION_0_2 once in a transaction and review unfinished deliveries. Use Reliability 0.2 stores. Drain only trusted streams and reconcile every effect before replay. Report timestamps use the 14-digit provider timestamp as UTC. Reconcile old report payloads that used receipt time before redelivery.",

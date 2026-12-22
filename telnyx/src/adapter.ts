@@ -114,15 +114,106 @@ export class TelnyxConfigurationError extends Error {
 
 export class TelnyxIdempotencyConflictError extends Error {
   override name = "TelnyxIdempotencyConflictError";
+  /** A decision about this send, not Telnyx failing: never counted. */
+  readonly dispatchFailure = "person";
 }
 
 export class TelnyxIdempotencyInFlightError extends Error {
   override name = "TelnyxIdempotencyInFlightError";
+  /** A decision about this send, not Telnyx failing: never counted. */
+  readonly dispatchFailure = "person";
 }
 
 export class TelnyxIdempotencyIndeterminateError extends Error {
   override name = "TelnyxIdempotencyIndeterminateError";
 }
+
+/** What a failure says about the app's setup, read by `@absolutejs/dispatch`
+ *  health: `"person"` is the recipient's problem, never the app's. */
+export type TelnyxFailure =
+  | "allowance"
+  | "busy"
+  | "credentials"
+  | "down"
+  | "person"
+  | "refused"
+  | "sender";
+
+/* Telnyx messaging error codes (`errors[].code`). */
+export const TELNYX_FAILURES: Readonly<Record<string, TelnyxFailure>> = {
+  "10009": "credentials", // authentication failed
+  "40001": "person", // destination not routable
+  "40002": "refused", // blocked as spam (temporary)
+  "40003": "refused", // blocked as spam (permanent)
+  "40004": "person", // rejected by destination
+  "40005": "down", // expired during transmission
+  "40006": "down", // recipient server unavailable
+  "40008": "person", // undeliverable
+  "40009": "refused", // invalid message body
+  "40010": "sender", // sender not registered (10DLC)
+  "40011": "busy", // too many requests from the sender
+  "40012": "person", // invalid destination number
+  "40013": "sender", // invalid source number
+  "40300": "person", // recipient sent STOP
+  "40305": "sender", // invalid from address
+  "40310": "person", // invalid to address
+  "40311": "sender", // invalid messaging profile
+};
+
+const errorCodes = (body: unknown): string[] => {
+  if (typeof body !== "object" || body === null) return [];
+  const errors: unknown = Reflect.get(body, "errors");
+  if (!Array.isArray(errors)) return [];
+  return errors
+    .map((entry: unknown) =>
+      typeof entry === "object" && entry !== null
+        ? Reflect.get(entry, "code")
+        : undefined,
+    )
+    .filter((code) => typeof code === "string" || typeof code === "number")
+    .map(String);
+};
+
+const telnyxFailure = (error: Error): TelnyxFailure | undefined => {
+  const status: unknown = Reflect.get(error, "status");
+  const body: unknown = Reflect.get(error, "error");
+  for (const code of errorCodes(body)) {
+    const known = TELNYX_FAILURES[code];
+    if (known) return known;
+  }
+  const text = `${error.message} ${JSON.stringify(body ?? null)}`;
+  if (
+    /insufficient (?:funds|balance)|balance is too low|out of credit/iu.test(
+      text,
+    )
+  )
+    return "allowance";
+  // The SDK's connection errors carry no status and don't set `name`.
+  if (
+    status === undefined &&
+    (/^APIConnection/u.test(error.constructor.name) ||
+      /^Connection error\.?$/u.test(error.message))
+  )
+    return "down";
+  if (status === 401 || status === 403) return "credentials";
+  if (status === 429) return "busy";
+  if (typeof status === "number" && status >= 500) return "down";
+  if (status === 400 || status === 422) return "refused";
+  return undefined;
+};
+
+/* Says what a Telnyx SDK error means without replacing it, so callers'
+ * `instanceof Telnyx.APIError` checks keep working. */
+const annotated = (error: unknown) => {
+  if (!(error instanceof Error) || "dispatchFailure" in error) return error;
+  const failure = telnyxFailure(error);
+  if (failure)
+    Object.defineProperty(error, "dispatchFailure", {
+      configurable: true,
+      value: failure,
+    });
+  return error;
+};
 
 const E164 = /^\+[1-9]\d{1,14}$/;
 const UUID =
@@ -557,7 +648,7 @@ export const createTelnyxAdapter = (
             )
             .catch(() => undefined);
         }
-        throw error;
+        throw annotated(error);
       }
       const result: MessagingDispatchResult = {
         at: now,

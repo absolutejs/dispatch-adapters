@@ -111,6 +111,53 @@ default to 24-hour retention; pending work remains recoverable.
 - OTP/Verify, number intelligence, support conversations, and campaigns remain
   separate product boundaries rather than being hidden inside Dispatch.
 
+## Health
+
+Sending is watched by `@absolutejs/dispatch/health` (`dispatch_messaging`).
+The adapter tells it what each failure means by adding `dispatchFailure` to the
+SDK's error (rethrown as it is), read from Vonage's problem document (title and
+detail), then the status:
+
+- Throttled or 429: `busy`. Low balance, insufficient funds, quota exceeded or
+  402: `allowance` (fails at once).
+- Illegal or invalid sender: `sender` (fails at once).
+- An invalid or missing number, unroutable or unreachable destination, barred
+  number or opted-out recipient: `person`, never counted.
+- 401/403: `credentials`. 5xx: `down`. Any other 4xx: `refused`.
+- A send already in flight, or a key reused with another payload, is never
+  counted.
+
+What sending can't see is the application's webhook setup: if a webhook URL
+changes, sends still go out but receipts, replies and opt-outs stop arriving.
+`@absolutejs/dispatch-vonage/health` checks that:
+
+```ts
+import { createVonageReadinessHealthCheck } from "@absolutejs/dispatch-vonage/health";
+
+createHealthChecker({
+  checks: [
+    createVonageReadinessHealthCheck({
+      applicationId,
+      client: vonage,
+      inboundWebhookUrl: "https://app.example.com/webhooks/vonage/inbound",
+      statusWebhookUrl: "https://app.example.com/webhooks/vonage/status",
+    }),
+  ],
+});
+```
+
+`vonage_readiness` uses the live part of `inspectVonageMessagingReadiness`
+(application binding, Messages v1, inbound and status webhooks), leaving out
+the launch attestations. It asks Vonage at most once per `cacheMs` (default 10
+min; a failed read is retried after 1 min). Refused credentials fail; a Vonage
+that can't be read only warns. `@absolutejs/health` is an optional peer
+dependency, needed only for this entry point.
+
+Webhook events go through the `@absolutejs/reliability` inbox and idempotent
+sends through its operation store, both watched there. Forged webhooks are
+refusals and never counted. Needs `@absolutejs/dispatch` 0.10.4 or later to
+read `dispatchFailure`.
+
 ## License
 
 [Apache-2.0](./LICENSE)

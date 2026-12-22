@@ -8,12 +8,68 @@ export type SmsBoostingConnection = {
   fetch?: (input: URL, init: RequestInit) => Promise<Response>;
 };
 
+/** What a failure says about the app's setup, read by `@absolutejs/dispatch`
+ *  health: `"person"` is the recipient's problem, never the app's. */
+export type SmsBoostingFailure =
+  | "allowance"
+  | "busy"
+  | "credentials"
+  | "down"
+  | "person"
+  | "refused";
+
+/* The gateway's documented status codes (smsboosting.com/api-support,
+ * "Legacy Submission Status & Error Codes"). Undocumented ones are refused. */
+export const SMSBOOSTING_FAILURES: Readonly<
+  Record<number, SmsBoostingFailure>
+> = {
+  [-1]: "credentials", // auth error
+  [-2]: "credentials", // IP restricted
+  [-3]: "refused", // sensitive words
+  [-4]: "refused", // empty body
+  [-5]: "refused", // too long
+  [-6]: "refused", // template required
+  [-7]: "refused", // over recipient limit
+  [-8]: "person", // empty number
+  [-9]: "person", // invalid number
+  [-10]: "allowance", // insufficient channel balance
+  [-13]: "credentials", // user locked
+};
+
 export class SmsBoostingApiError extends Error {
+  readonly dispatchFailure: SmsBoostingFailure;
   constructor(
     readonly operation: string,
     readonly status: number,
   ) {
     super(`SMSBoosting ${operation} returned status ${status}`);
+    this.name = "SmsBoostingApiError";
+    this.dispatchFailure = SMSBOOSTING_FAILURES[status] ?? "refused";
+  }
+}
+
+/** The gateway answered with an HTTP error, or didn't answer at all
+ *  (`httpStatus` undefined: the request's outcome is unknown). */
+export class SmsBoostingHttpError extends Error {
+  readonly dispatchFailure: SmsBoostingFailure;
+  constructor(
+    readonly operation: string,
+    readonly httpStatus?: number,
+  ) {
+    super(
+      httpStatus === undefined
+        ? `SMSBoosting ${operation} request outcome is unknown`
+        : `SMSBoosting ${operation} returned HTTP ${httpStatus}`,
+    );
+    this.name = "SmsBoostingHttpError";
+    this.dispatchFailure =
+      httpStatus === undefined || httpStatus >= 500
+        ? "down"
+        : httpStatus === 401 || httpStatus === 403
+          ? "credentials"
+          : httpStatus === 429
+            ? "busy"
+            : "refused";
   }
 }
 
@@ -97,12 +153,10 @@ export function createSmsBoostingClient(options: SmsBoostingConnection) {
         ...(method === "POST" ? { body: JSON.stringify(payload) } : {}),
       });
     } catch {
-      throw new Error(`SMSBoosting ${operation} request outcome is unknown`);
+      throw new SmsBoostingHttpError(operation);
     }
     if (!response.ok)
-      throw new Error(
-        `SMSBoosting ${operation} returned HTTP ${response.status}`,
-      );
+      throw new SmsBoostingHttpError(operation, response.status);
     const data = await response.json().catch(() => null);
     if (!data || !Number.isSafeInteger(data.status))
       throw new Error(`Invalid SMSBoosting ${operation} response`);

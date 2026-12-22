@@ -74,6 +74,79 @@ export type CreatePostmarkAdapterOptions = {
   };
 };
 
+/**
+ * What a Postmark error code means for `@absolutejs/dispatch/health`, set as
+ * `dispatchFailure` on the error the adapter throws. Codes not listed are left
+ * to the status and text. https://postmarkapp.com/developer/api/overview#error-codes
+ */
+const POSTMARK_FAILURES: Readonly<Record<number, PostmarkFailureHint>> = {
+  10: "credentials", // bad or missing server token
+  300: "person", // invalid email request, usually the recipient's address
+  400: "sender", // sender signature not found
+  401: "sender", // sender signature not confirmed
+  405: "allowance", // not allowed to send: out of credits or account held
+  406: "person", // inactive recipient (bounced, complained or suppressed)
+  412: "sender", // account pending approval
+  429: "busy", // rate limited
+};
+
+export type PostmarkFailureHint =
+  | "allowance"
+  | "busy"
+  | "credentials"
+  | "person"
+  | "sender";
+
+/** A failed Postmark send. `code` is Postmark's ErrorCode; `dispatchFailure`
+ *  tells Dispatch's health what it means. */
+export class PostmarkSendError extends Error {
+  readonly code: number | undefined;
+  readonly dispatchFailure: PostmarkFailureHint | undefined;
+  readonly status: number | undefined;
+  constructor(input: {
+    cause?: unknown;
+    code: number | undefined;
+    message: string;
+    status: number | undefined;
+  }) {
+    super(
+      input.code === undefined
+        ? `[dispatch-postmark] ${input.message}`
+        : `[dispatch-postmark] Postmark ErrorCode ${input.code}: ${input.message}`,
+      input.cause === undefined ? undefined : { cause: input.cause },
+    );
+    this.name = "PostmarkSendError";
+    this.code = input.code;
+    this.status = input.status;
+    this.dispatchFailure =
+      input.code === undefined ? undefined : POSTMARK_FAILURES[input.code];
+  }
+}
+
+const numberField = (value: unknown, name: string) => {
+  const field = value instanceof Object ? Reflect.get(value, name) : undefined;
+
+  return typeof field === "number" && Number.isFinite(field)
+    ? field
+    : undefined;
+};
+
+/** Postmark's client throws its own errors: `code` is the ErrorCode and
+ *  `statusCode` the HTTP status. Anything else (a network failure) keeps its
+ *  own name and text so Dispatch still sees it as unreachable. */
+const postmarkClientError = (error: unknown) => {
+  const code = numberField(error, "code");
+  const status = numberField(error, "statusCode");
+  if (code === undefined && status === undefined) return error;
+
+  return new PostmarkSendError({
+    cause: error,
+    code,
+    message: error instanceof Error ? error.message : String(error),
+    status,
+  });
+};
+
 const arrayOrUndefined = (
   value: string | ReadonlyArray<string> | undefined,
 ): string | undefined => {
@@ -130,32 +203,40 @@ export const createPostmarkAdapter = (
       const To = arrayOrUndefined(message.to) ?? "";
       const meta =
         message.metadata !== undefined ? mapMetadata(message.metadata) : {};
-      const response = await client.sendEmail({
-        From,
-        Subject: message.subject,
-        To,
-        ...(message.text !== undefined ? { TextBody: message.text } : {}),
-        ...(message.html !== undefined ? { HtmlBody: message.html } : {}),
-        ...(message.replyTo !== undefined ? { ReplyTo: message.replyTo } : {}),
-        ...(arrayOrUndefined(message.cc) !== undefined
-          ? { Cc: arrayOrUndefined(message.cc)! }
-          : {}),
-        ...(arrayOrUndefined(message.bcc) !== undefined
-          ? { Bcc: arrayOrUndefined(message.bcc)! }
-          : {}),
-        ...(headersToPostmark(message.headers) !== undefined
-          ? { Headers: headersToPostmark(message.headers)! }
-          : {}),
-        ...(meta.Metadata !== undefined ? { Metadata: meta.Metadata } : {}),
-        ...(meta.Tag !== undefined ? { Tag: meta.Tag } : {}),
-        ...(messageStream !== undefined
-          ? { MessageStream: messageStream }
-          : {}),
-      });
+      const response = await client
+        .sendEmail({
+          From,
+          Subject: message.subject,
+          To,
+          ...(message.text !== undefined ? { TextBody: message.text } : {}),
+          ...(message.html !== undefined ? { HtmlBody: message.html } : {}),
+          ...(message.replyTo !== undefined
+            ? { ReplyTo: message.replyTo }
+            : {}),
+          ...(arrayOrUndefined(message.cc) !== undefined
+            ? { Cc: arrayOrUndefined(message.cc)! }
+            : {}),
+          ...(arrayOrUndefined(message.bcc) !== undefined
+            ? { Bcc: arrayOrUndefined(message.bcc)! }
+            : {}),
+          ...(headersToPostmark(message.headers) !== undefined
+            ? { Headers: headersToPostmark(message.headers)! }
+            : {}),
+          ...(meta.Metadata !== undefined ? { Metadata: meta.Metadata } : {}),
+          ...(meta.Tag !== undefined ? { Tag: meta.Tag } : {}),
+          ...(messageStream !== undefined
+            ? { MessageStream: messageStream }
+            : {}),
+        })
+        .catch((error: unknown) => {
+          throw postmarkClientError(error);
+        });
       if (response.ErrorCode !== undefined && response.ErrorCode !== 0) {
-        throw new Error(
-          `[dispatch-postmark] Postmark ErrorCode ${response.ErrorCode}: ${response.Message ?? "(no message)"}`,
-        );
+        throw new PostmarkSendError({
+          code: response.ErrorCode,
+          message: response.Message ?? "(no message)",
+          status: undefined,
+        });
       }
       return {
         at: Date.now(),

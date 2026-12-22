@@ -21,3 +21,26 @@ Infobip channel onboarding and consent remain mandatory. Complete 10DLC brand/ca
 ## Dispatch 0.10 migration
 
 Stop all 0.1 workers, apply WEBHOOK_INBOX_POSTGRES_MIGRATION_0_2 once in a transaction and review unfinished deliveries. Use Reliability 0.2 stores. Drain only trusted streams and reconcile every effect before replay. Set a stable streamId per account. Existing messages-api rows use the default stream.
+
+## Health
+
+Sending is watched by `@absolutejs/dispatch/health` (`dispatch_messaging`), so
+this adapter has no checks of its own. It tells those checks what each failure
+means through `dispatchFailure`:
+
+- HTTP 401 or 403: `credentials` (fails at once). 402 or a "not enough
+  credits" answer: `allowance` (fails at once). 429: `busy`. 5xx: `down`.
+- A 400 that names the recipient (invalid or missing destination): `person`,
+  never counted. A 400 that names the sender: `sender`. Any other 400: `refused`.
+- A message Infobip answers for but puts in its REJECTED group now fails with
+  `InfobipRejectedError` instead of reading as accepted. Its `reason` is
+  Infobip's status name, mapped by `INFOBIP_REJECTIONS`:
+  `REJECTED_NOT_ENOUGH_CREDITS` and `REJECTED_PREPAID_PACKAGE_EXPIRED` are
+  `allowance`; `REJECTED_SENDER` and `REJECTED_SOURCE` are `sender`;
+  `REJECTED_FLOODING_FILTER` is `busy`; destination, network, prefix and DND
+  rejections are `person`.
+
+Delivery and seen events go through the `@absolutejs/reliability` webhook
+inbox, which is watched there (`reliability_handlers`, `reliability_backlog`,
+`reliability_review`). Needs `@absolutejs/dispatch` 0.10.4 or later to read
+`dispatchFailure`.

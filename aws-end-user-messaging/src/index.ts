@@ -166,7 +166,74 @@ const whatsappPayload = (message: MessagingMessage) =>
     type: "text",
   };
 
-export const createAwsEndUserMessagingAdapter = (
+export type AwsEndUserMessagingFailureHint =
+  | "allowance"
+  | "busy"
+  | "credentials"
+  | "down"
+  | "person";
+
+/**
+ * What an AWS exception means for `@absolutejs/dispatch/health`, set as
+ * `dispatchFailure`. Unlisted exceptions are left to the status and text.
+ */
+const AWS_FAILURES: Readonly<Record<string, AwsEndUserMessagingFailureHint>> = {
+  AccessDeniedException: "credentials",
+  ExpiredTokenException: "credentials",
+  InternalServerException: "down",
+  InvalidClientTokenId: "credentials",
+  InvalidSignatureException: "credentials",
+  ServiceQuotaExceededException: "allowance",
+  ServiceUnavailableException: "down",
+  ThrottlingException: "busy",
+  TooManyRequestsException: "busy",
+  UnrecognizedClientException: "credentials",
+};
+
+/** One recipient's own state, reported as a `Reason` on a conflict or
+ *  validation exception: never the app's fault. */
+const PERSON_REASONS =
+  /OPTED_OUT|DESTINATION_PHONE_NUMBER_(?:NOT_VERIFIED|INVALID)|INVALID_PHONE_NUMBER|NO_ORIGINATION_IDENTITIES_FOUND_FOR_DESTINATION|DESTINATION_COUNTRY_BLOCKED/u;
+
+const awsField = (value: unknown, name: string) =>
+  value instanceof Object ? Reflect.get(value, name) : undefined;
+
+/** A failed AWS End User Messaging send. Keeps the SDK exception's name,
+ *  message, `$metadata` and `Reason`, and adds `dispatchFailure`. */
+export class AwsEndUserMessagingError extends Error {
+  readonly $metadata: unknown;
+  readonly dispatchFailure: AwsEndUserMessagingFailureHint | undefined;
+  readonly reason: string | undefined;
+  readonly status: number | undefined;
+  constructor(error: unknown) {
+    super(error instanceof Error ? error.message : String(error), {
+      cause: error,
+    });
+    const name = awsField(error, "name");
+    const reason = awsField(error, "Reason") ?? awsField(error, "reason");
+    const status = awsField(awsField(error, "$metadata"), "httpStatusCode");
+    this.name = typeof name === "string" ? name : "AwsEndUserMessagingError";
+    this.$metadata = awsField(error, "$metadata");
+    this.reason = typeof reason === "string" ? reason : undefined;
+    this.status = typeof status === "number" ? status : undefined;
+    this.dispatchFailure =
+      this.reason !== undefined && PERSON_REASONS.test(this.reason)
+        ? "person"
+        : (AWS_FAILURES[this.name] ??
+          (this.status !== undefined && this.status >= 500
+            ? "down"
+            : undefined));
+  }
+}
+
+/** Only errors the AWS SDK raised are wrapped; the adapter's own refusals
+ *  (missing content, unsupported transport) keep their text. */
+const awsEndUserMessagingError = (error: unknown) =>
+  awsField(error, "$metadata") === undefined
+    ? error
+    : new AwsEndUserMessagingError(error);
+
+const createUnwatchedAwsAdapter = (
   options: CreateAwsEndUserMessagingAdapterOptions,
 ): MessagingAdapter => ({
   name: "aws-end-user-messaging",
@@ -293,6 +360,20 @@ export const createAwsEndUserMessagingAdapter = (
     return result(transport, output);
   },
 });
+
+export const createAwsEndUserMessagingAdapter = (
+  options: CreateAwsEndUserMessagingAdapterOptions,
+): MessagingAdapter => {
+  const adapter = createUnwatchedAwsAdapter(options);
+
+  return {
+    ...adapter,
+    send: (message) =>
+      adapter.send(message).catch((error: unknown) => {
+        throw awsEndUserMessagingError(error);
+      }),
+  };
+};
 
 export type AwsRegistrationFieldValue =
   | { attachmentId: string }

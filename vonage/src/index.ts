@@ -1,6 +1,7 @@
 export {
   createVonageAdapter,
   VonageConfigurationError,
+  type VonageFailure,
   VonageIdempotencyConflictError,
   VonageIdempotencyIndeterminateError,
   VonageIdempotencyInFlightError,

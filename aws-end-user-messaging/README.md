@@ -24,3 +24,25 @@ Template content uses AWS Notify when `notifyConfigurationId` is configured. Ric
 ## Dispatch 0.10 migration
 
 Stop all 0.1 workers, apply WEBHOOK_INBOX_POSTGRES_MIGRATION_0_2 once in a transaction and review unfinished deliveries. Use Reliability 0.2 stores. Drain only trusted streams and reconcile every effect before replay. Set a trusted streamId per source instead of relying on the request header. The default is events. Preserve the prior stream ID when migrating.
+
+## Health
+
+Sending is watched by `@absolutejs/dispatch/health` (`dispatch_messaging`), so
+this adapter has no checks of its own. It tells those checks what each failure
+means: an exception the AWS SDK raises is rethrown as an
+`AwsEndUserMessagingError` that keeps its name, message, `$metadata` and
+`Reason`, and adds `dispatchFailure`.
+
+- `ThrottlingException`, `TooManyRequestsException`: `busy` (AWS often sends
+  these as a 400, which would otherwise read as a refusal).
+- `ServiceQuotaExceededException`: `allowance` (fails at once).
+- `AccessDeniedException` and refused or expired AWS credentials:
+  `credentials` (fails at once).
+- `InternalServerException`, `ServiceUnavailableException` and any 5xx: `down`.
+- A `Reason` naming the recipient (opted out, invalid or unverified number,
+  blocked destination country): `person`, never counted.
+
+The adapter's own refusals (no text, unsupported transport) keep their text.
+Delivery events go through the `@absolutejs/reliability` webhook inbox, which
+is watched there. Needs `@absolutejs/dispatch` 0.10.4 or later to read
+`dispatchFailure`.

@@ -1,7 +1,9 @@
 export {
   checkTelnyxRcsCapabilities,
   createTelnyxAdapter,
+  TELNYX_FAILURES,
   TelnyxConfigurationError,
+  type TelnyxFailure,
   TelnyxIdempotencyConflictError,
   TelnyxIdempotencyIndeterminateError,
   TelnyxIdempotencyInFlightError,

@@ -5,6 +5,21 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "Failures tell Dispatch's health what they mean: AWS SDK exceptions are rethrown as AwsEndUserMessagingError keeping name, $metadata and Reason, with dispatchFailure, so throttling sent as a 400 reads as busy instead of a refusal, a used-up service quota as allowance, and an opted-out recipient never counts against the app.",
+					"symbols": [
+						"AwsEndUserMessagingError",
+						"AwsEndUserMessagingFailureHint",
+						"createAwsEndUserMessagingAdapter"
+					]
+				}
+			],
+			"date": "2026-12-21",
+			"version": "0.2.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "breaking",
 					"migration": {
 						"instruction": "Stop all 0.1 workers, apply WEBHOOK_INBOX_POSTGRES_MIGRATION_0_2 once in a transaction and review unfinished deliveries. Use Reliability 0.2 stores. Drain only trusted streams and reconcile every effect before replay. Set a trusted streamId per source instead of relying on the request header. The default is events. Preserve the prior stream ID when migrating.",

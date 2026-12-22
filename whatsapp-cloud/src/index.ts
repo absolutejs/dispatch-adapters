@@ -9,6 +9,80 @@ export type WhatsAppCloudOptions = {
   fetch?: typeof globalThis.fetch;
 };
 
+/** What a failure says about the app's setup, read by `@absolutejs/dispatch`
+ *  health: `"person"` is the recipient's problem, never the app's. */
+export type WhatsAppCloudFailure =
+  | "allowance"
+  | "busy"
+  | "credentials"
+  | "down"
+  | "person"
+  | "refused"
+  | "sender";
+
+/* Meta's Graph and Cloud API error codes. */
+export const WHATSAPP_CLOUD_FAILURES: Readonly<
+  Record<number, WhatsAppCloudFailure>
+> = {
+  1: "down", // unknown API error
+  2: "down", // service temporarily unavailable
+  4: "busy", // application rate limit
+  10: "credentials", // permission denied
+  100: "refused", // invalid parameter
+  190: "credentials", // access token expired or invalid
+  368: "sender", // temporarily blocked for policy violations
+  80007: "busy", // WhatsApp Business account rate limit
+  130429: "busy", // Cloud API throughput reached
+  131000: "down", // something went wrong
+  131005: "credentials", // access denied
+  131008: "refused", // required parameter missing
+  131009: "refused", // parameter value invalid
+  131016: "down", // service unavailable
+  131021: "refused", // recipient is the sender
+  131026: "person", // recipient can't receive this message
+  131031: "credentials", // business account locked
+  131042: "allowance", // payment method problem
+  131045: "sender", // phone number not registered (certificate)
+  131047: "refused", // outside the 24-hour window: use a template
+  131048: "sender", // spam rate limit on the number
+  131049: "person", // not delivered, to protect the recipient's experience
+  131051: "refused", // unsupported message type
+  131052: "refused", // media download failed
+  131053: "refused", // media upload failed
+  131056: "busy", // too many messages to the same recipient
+  133010: "sender", // phone number not registered
+};
+
+const metaFailure = (status: number, code: unknown): WhatsAppCloudFailure => {
+  const known =
+    typeof code === "number" ? WHATSAPP_CLOUD_FAILURES[code] : undefined;
+  if (known) return known;
+  if (typeof code === "number" && code >= 200 && code < 300)
+    return "credentials"; // permission errors
+  if (typeof code === "number" && code >= 132000 && code < 133000)
+    return "refused"; // template problems
+  if (status === 401 || status === 403) return "credentials";
+  if (status === 429) return "busy";
+  if (status >= 500) return "down";
+  return "refused";
+};
+
+/** Meta refused a send. `code` is Meta's error code, when it gave one. */
+export class WhatsAppCloudError extends Error {
+  readonly status: number;
+  readonly code: number | undefined;
+  readonly dispatchFailure: WhatsAppCloudFailure;
+  constructor(status: number, code: unknown) {
+    super(
+      `WhatsApp send failed (HTTP ${status}${typeof code === "number" ? ", Meta code " + code : ""})`,
+    );
+    this.name = "WhatsAppCloudError";
+    this.status = status;
+    this.code = typeof code === "number" ? code : undefined;
+    this.dispatchFailure = metaFailure(status, code);
+  }
+}
+
 function toPayload(content: MessagingContent, language?: string) {
   if (content.kind === "text")
     return { type: "text", text: { body: content.text } };
@@ -85,10 +159,7 @@ export function createWhatsAppCloudAdapter(
       });
       if (!response.ok) {
         const error = await response.json().catch(() => undefined);
-        const code = error?.error?.code;
-        throw new Error(
-          `WhatsApp send failed (HTTP ${response.status}${typeof code === "number" ? ", Meta code " + code : ""})`,
-        );
+        throw new WhatsAppCloudError(response.status, error?.error?.code);
       }
       const id = (await response.json()).messages?.[0]?.id;
       if (typeof id !== "string" || !id)

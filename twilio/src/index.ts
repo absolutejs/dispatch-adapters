@@ -3,6 +3,8 @@ export {
   TwilioConfigurationError,
   TwilioIdempotencyInFlightError,
   TwilioSendError,
+  TWILIO_FAILURES,
+  type TwilioFailure,
   type CreateTwilioAdapterOptions,
   type TwilioClientLike,
   type TwilioMessageCreateParams,

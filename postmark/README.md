@@ -90,6 +90,27 @@ Postmark's response shape:
 - `ErrorCode === 0` (or undefined) → treated as success.
   `DispatchResult.id` = `response.MessageID`.
 
+## Health
+
+Sending is watched by `@absolutejs/dispatch/health` (`dispatch_email`), so this
+adapter has no checks of its own. It tells those checks what each failure
+means: every failure is thrown as a `PostmarkSendError` carrying Postmark's
+`code`, the HTTP `status` and `dispatchFailure`, whether Postmark's client threw
+it or the response held a non-zero `ErrorCode`.
+
+| ErrorCode | Meaning | `dispatchFailure` |
+| --- | --- | --- |
+| 10 | bad or missing server token | `credentials` (fails at once) |
+| 300, 406 | invalid request, inactive recipient | `person` (never counts) |
+| 400, 401, 412 | sender signature missing, unconfirmed, or account pending approval | `sender` (fails at once) |
+| 405 | not allowed to send (credits or account held) | `allowance` (fails at once) |
+| 429 | rate limited | `busy` |
+
+Other codes are left to the status. A network failure is passed through as it
+is, so it still reads as Postmark being unreachable. Needs
+`@absolutejs/dispatch` 0.10.4 or later to read `dispatchFailure`; older versions
+fall back to the message text.
+
 ## License
 
 [Apache 2.0](../LICENSE). Tier B substrate-adjacent — rides

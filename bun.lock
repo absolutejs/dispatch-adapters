@@ -7,7 +7,7 @@
     },
     "apns": {
       "name": "@absolutejs/dispatch-apns",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -25,10 +25,10 @@
     },
     "aws-end-user-messaging": {
       "name": "@absolutejs/dispatch-aws-end-user-messaging",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
-        "@absolutejs/reliability": "^0.2.0",
+        "@absolutejs/reliability": "^0.2.2",
         "@aws-sdk/client-pinpoint-sms-voice-v2": "3.1101.0",
         "@aws-sdk/client-socialmessaging": "3.1101.0",
         "typebox": "^1.4.8",
@@ -46,7 +46,7 @@
     },
     "fcm": {
       "name": "@absolutejs/dispatch-fcm",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -66,10 +66,10 @@
     },
     "infobip": {
       "name": "@absolutejs/dispatch-infobip",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
-        "@absolutejs/reliability": "^0.2.0",
+        "@absolutejs/reliability": "^0.2.2",
         "typebox": "^1.4.8",
       },
       "devDependencies": {
@@ -85,7 +85,7 @@
     },
     "postmark": {
       "name": "@absolutejs/dispatch-postmark",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -105,10 +105,10 @@
     },
     "push-postgres": {
       "name": "@absolutejs/dispatch-push-postgres",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
-        "@absolutejs/reliability": "^0.2.0",
+        "@absolutejs/reliability": "^0.2.2",
         "typebox": "^1.4.8",
       },
       "devDependencies": {
@@ -124,7 +124,7 @@
     },
     "resend": {
       "name": "@absolutejs/dispatch-resend",
-      "version": "0.8.2",
+      "version": "0.8.3",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -147,16 +147,17 @@
     },
     "sinch": {
       "name": "@absolutejs/dispatch-sinch",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
-        "@absolutejs/reliability": "^0.2.0",
+        "@absolutejs/reliability": "^0.2.2",
         "typebox": "^1.4.8",
       },
       "devDependencies": {
         "@absolutejs/changelog": "^0.10.0",
         "@absolutejs/compliance": "0.7.2",
         "@absolutejs/dispatch": "0.10.0",
+        "@absolutejs/health": "0.7.0",
         "@sinch/sdk-core": "1.5.0",
         "@types/bun": "1.3.14",
         "@types/pg": "8.20.3",
@@ -167,18 +168,20 @@
       "peerDependencies": {
         "@absolutejs/compliance": ">=0.7.0 <0.8.0",
         "@absolutejs/dispatch": ">=0.7.0 <0.11.0",
+        "@absolutejs/health": ">=0.6.0 <0.8.0",
         "@sinch/sdk-core": ">=1.5.0 <2",
       },
       "optionalPeers": [
         "@absolutejs/compliance",
+        "@absolutejs/health",
       ],
     },
     "smsboosting": {
       "name": "@absolutejs/dispatch-smsboosting",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
-        "@absolutejs/reliability": "^0.2.0",
+        "@absolutejs/reliability": "^0.2.2",
         "typebox": "^1.4.8",
       },
       "devDependencies": {
@@ -194,16 +197,17 @@
     },
     "telnyx": {
       "name": "@absolutejs/dispatch-telnyx",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
-        "@absolutejs/reliability": "^0.2.0",
+        "@absolutejs/reliability": "^0.2.2",
         "typebox": "^1.4.8",
       },
       "devDependencies": {
         "@absolutejs/changelog": "^0.10.0",
         "@absolutejs/compliance": "0.7.2",
         "@absolutejs/dispatch": "0.10.0",
+        "@absolutejs/health": "0.7.0",
         "@types/bun": "1.3.14",
         "@types/pg": "8.20.3",
         "pg": "8.22.0",
@@ -214,15 +218,17 @@
       "peerDependencies": {
         "@absolutejs/compliance": ">=0.7.0 <0.8.0",
         "@absolutejs/dispatch": ">=0.7.0 <0.11.0",
+        "@absolutejs/health": ">=0.6.0 <0.8.0",
         "telnyx": ">=7.0.0 <8",
       },
       "optionalPeers": [
         "@absolutejs/compliance",
+        "@absolutejs/health",
       ],
     },
     "twilio": {
       "name": "@absolutejs/dispatch-twilio",
-      "version": "0.7.5",
+      "version": "0.7.6",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -231,6 +237,7 @@
         "@absolutejs/changelog": "^0.10.0",
         "@absolutejs/compliance": "0.7.2",
         "@absolutejs/dispatch": "0.10.0",
+        "@absolutejs/health": "0.7.0",
         "@types/bun": "1.3.14",
         "@types/pg": "8.20.3",
         "pg": "8.22.0",
@@ -241,24 +248,27 @@
       "peerDependencies": {
         "@absolutejs/compliance": ">=0.7.0 <0.8.0",
         "@absolutejs/dispatch": ">=0.7.0 <0.11.0",
+        "@absolutejs/health": ">=0.6.0 <0.8.0",
         "twilio": ">=5.0.0 <7",
       },
       "optionalPeers": [
         "@absolutejs/compliance",
+        "@absolutejs/health",
       ],
     },
     "vonage": {
       "name": "@absolutejs/dispatch-vonage",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
-        "@absolutejs/reliability": "^0.2.0",
+        "@absolutejs/reliability": "^0.2.2",
         "typebox": "^1.4.8",
       },
       "devDependencies": {
         "@absolutejs/changelog": "^0.10.0",
         "@absolutejs/compliance": "0.7.2",
         "@absolutejs/dispatch": "0.10.0",
+        "@absolutejs/health": "0.7.0",
         "@types/bun": "1.3.14",
         "@types/pg": "8.20.3",
         "@vonage/server-sdk": "3.29.0",
@@ -269,15 +279,17 @@
       "peerDependencies": {
         "@absolutejs/compliance": ">=0.7.0 <0.8.0",
         "@absolutejs/dispatch": ">=0.7.0 <0.11.0",
+        "@absolutejs/health": ">=0.6.0 <0.8.0",
         "@vonage/server-sdk": ">=3.29.0 <4",
       },
       "optionalPeers": [
         "@absolutejs/compliance",
+        "@absolutejs/health",
       ],
     },
     "whatsapp-cloud": {
       "name": "@absolutejs/dispatch-whatsapp-cloud",
-      "version": "0.1.3",
+      "version": "0.1.4",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -333,9 +345,11 @@
 
     "@absolutejs/handoff": ["@absolutejs/handoff@0.1.2", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-Gp6/JAqKQbKESDm/3QLDh9t7QPbllz7u/vgmXrIR3WrPFAlAGOyjOwFLtRlR2xpFiqYv9tODi1NcJENsFoWK1Q=="],
 
+    "@absolutejs/health": ["@absolutejs/health@0.7.0", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" }, "peerDependencies": { "elysia": "^2.0.0-rc.0" }, "optionalPeers": ["elysia"] }, "sha512-YwVdvUzld3Yy/pSi0T82/iroqI4n+JIQMqy6LqGJSSyoXIvpJYO0WFZ+MJtJLRzfpLXwDmwi3Bcoh5gQLk7YnQ=="],
+
     "@absolutejs/manifest": ["@absolutejs/manifest@0.10.0", "", { "peerDependencies": { "typebox": ">=1.3.0 <2" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-aBzi7PPFfEl51DdJfB2XXT5KHBiLlB0KeNHsU68XnfeqZmjOtFdxlcxYjbGep94sDTCgAbapNLCT+D4azDL5Eg=="],
 
-    "@absolutejs/reliability": ["@absolutejs/reliability@0.2.0", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-xDERJ9rIMFe5B1DP3JS8FhhcAFRVes2h0+SMDiQEuoiqBh/4Npt4W4eN9YBCxpbsnkPYpXQvgw+MlccDhAHwGw=="],
+    "@absolutejs/reliability": ["@absolutejs/reliability@0.2.2", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" }, "peerDependencies": { "@absolutejs/health": ">=0.6.0 <0.8.0" }, "optionalPeers": ["@absolutejs/health"] }, "sha512-fW5YpeTtQhFLtHwI9b5Lkx4LFydFiZp/pgFzsPGO89sAX9+Kg3C+l2DZQUvMm/ATB0Kd9/EDP5Fqjl5j46GKAw=="],
 
     "@absolutejs/telemetry": ["@absolutejs/telemetry@0.4.1", "", { "dependencies": { "@absolutejs/handoff": "^0.1.1" }, "peerDependencies": { "drizzle-orm": ">=1.0.0-rc.6 <2" }, "optionalPeers": ["drizzle-orm"] }, "sha512-KIQ2B+YokCp1cB3hDl627IOJsQHa+5NJuQh2YJ09MSebt6t+UKSW22agmTyCq2QrNOJLfYwnvFnCKpVEg8KCXg=="],
 

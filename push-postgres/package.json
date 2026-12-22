@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-push-postgres",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Durable PostgreSQL device registry and fenced fanout claims for @absolutejs/dispatch push lifecycle.",
   "repository": {
     "type": "git",
@@ -43,7 +43,7 @@
   },
   "dependencies": {
     "@absolutejs/manifest": "^0.10.0",
-    "@absolutejs/reliability": "^0.2.0",
+    "@absolutejs/reliability": "^0.2.2",
     "typebox": "^1.4.8"
   },
   "devDependencies": {

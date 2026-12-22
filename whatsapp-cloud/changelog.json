@@ -6,6 +6,21 @@
 			"changes": [
 				{
 					"kind": "changed",
+					"summary": "A refused send throws `WhatsAppCloudError` (same message) with `status`, Meta's `code` and `dispatchFailure`, so dispatch health tells an expired token, a payment problem, an unregistered number and an unreachable recipient apart.",
+					"symbols": [
+						"WhatsAppCloudError",
+						"WHATSAPP_CLOUD_FAILURES",
+						"WhatsAppCloudFailure"
+					]
+				}
+			],
+			"date": "2026-12-21",
+			"version": "0.1.4"
+		},
+		{
+			"changes": [
+				{
+					"kind": "changed",
 					"summary": "Extend the supported Dispatch peer range through 0.10."
 				}
 			],
