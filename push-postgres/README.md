@@ -37,3 +37,12 @@ fenced transaction.
 ## Dispatch 0.10 migration
 
 Upgrade the operation store to Reliability 0.2. Configure a positive integer lease covering delivery. Reconcile uncertain outcomes before resending.
+
+## Health
+
+No checks of its own: `@absolutejs/dispatch/health` already watches both
+stores this package provides. The subscription store is
+`dispatch_push_devices` (reading or saving devices fails after 3 in a row) and
+the fan-out claim store is `dispatch_receipts`. A device refused by its push
+service and switched off counts toward `dispatch_push_tokens`. One person's
+invalid subscription is rejected before it is saved and never counts.
