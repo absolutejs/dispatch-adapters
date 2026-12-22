@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-infobip",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Infobip Messages API omnichannel adapter for @absolutejs/dispatch with validation, webhooks, and US registration workflows.",
   "repository": {
     "type": "git",
