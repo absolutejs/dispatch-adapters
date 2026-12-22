@@ -86,13 +86,132 @@ export class SinchConfigurationError extends Error {
 }
 export class SinchIdempotencyConflictError extends Error {
   override name = "SinchIdempotencyConflictError";
+  /** A decision about this send, not Sinch failing: never counted. */
+  readonly dispatchFailure = "person";
 }
 export class SinchIdempotencyInFlightError extends Error {
   override name = "SinchIdempotencyInFlightError";
+  /** A decision about this send, not Sinch failing: never counted. */
+  readonly dispatchFailure = "person";
 }
 export class SinchIdempotencyIndeterminateError extends Error {
   override name = "SinchIdempotencyIndeterminateError";
 }
+
+/** What a failure says about the app's setup, read by `@absolutejs/dispatch`
+ *  health: `"person"` is the recipient's problem, never the app's. */
+export type SinchFailure =
+  | "allowance"
+  | "busy"
+  | "credentials"
+  | "down"
+  | "person"
+  | "refused"
+  | "sender";
+
+/* The Conversation API's error statuses (Google-style), by name. */
+export const SINCH_FAILURES: Readonly<Record<string, SinchFailure>> = {
+  PERMISSION_DENIED: "credentials",
+  RESOURCE_EXHAUSTED: "busy",
+  UNAUTHENTICATED: "credentials",
+  UNAVAILABLE: "down",
+  INTERNAL: "down",
+  DEADLINE_EXCEEDED: "down",
+};
+
+const RECIPIENT =
+  /\b(?:recipient|contact|identity|phone number|msisdn|channel identit(?:y|ies))\b[^.]*\b(?:invalid|not found|unknown|missing|blocked|opted? ?out|not reachable)\b|\binvalid\b[^.]*\b(?:recipient|phone number|msisdn)\b/iu;
+
+const said = (value: unknown): string => {
+  if (typeof value === "string") return value;
+  if (typeof value !== "object" || value === null) return "";
+  return Object.values(value).map(said).join(" ");
+};
+
+/** An error the Sinch SDK raised for a request, with what it means. Keeps
+ *  the SDK's `statusCode` and decoded `data`; the original is its `cause`. */
+export class SinchApiError extends Error {
+  override name = "SinchApiError";
+  readonly statusCode: number | undefined;
+  readonly status: string | undefined;
+  readonly data: unknown;
+  readonly dispatchFailure: SinchFailure;
+  constructor(error: Error, statusCode: number | undefined, data: unknown) {
+    super(error.message, { cause: error });
+    this.statusCode = statusCode;
+    this.data = data;
+    const text = said(data);
+    this.status = errorStatus(data);
+    this.dispatchFailure = sinchFailure(
+      statusCode,
+      this.status,
+      `${error.message} ${text}`,
+    );
+  }
+}
+
+/* `{ error: { status: "PERMISSION_DENIED" } }`, as the Conversation API
+ * answers, or a bare `{ status }`. */
+const errorStatus = (data: unknown): string | undefined => {
+  if (typeof data !== "object" || data === null) return undefined;
+  const inner: unknown = Reflect.get(data, "error");
+  const status: unknown =
+    typeof inner === "object" && inner !== null
+      ? Reflect.get(inner, "status")
+      : Reflect.get(data, "status");
+  return typeof status === "string" ? status : undefined;
+};
+
+const sinchFailure = (
+  statusCode: number | undefined,
+  status: string | undefined,
+  text: string,
+): SinchFailure => {
+  const named = status === undefined ? undefined : SINCH_FAILURES[status];
+  if (named) return named;
+  if (
+    statusCode === 401 ||
+    statusCode === 403 ||
+    /did not return an access_token/iu.test(text)
+  )
+    return "credentials";
+  if (
+    statusCode === 402 ||
+    /insufficient (?:funds|balance|credits?)|out of credits?/iu.test(text)
+  )
+    return "allowance";
+  if (statusCode === 429) return "busy";
+  if (statusCode !== undefined && statusCode >= 500) return "down";
+  if (RECIPIENT.test(text)) return "person";
+  if (
+    /\bsender\b[^.]*\b(?:invalid|not allowed|not registered|unknown)\b/iu.test(
+      text,
+    )
+  )
+    return "sender";
+  return "refused";
+};
+
+/* The SDK's request failures carry a numeric `statusCode`; its OAuth plugin
+ * says when no token came back. Anything else is passed on unchanged. */
+const sinchError = (error: unknown) => {
+  if (!(error instanceof Error)) return error;
+  const statusCode = Reflect.get(error, "statusCode");
+  if (typeof statusCode === "number") {
+    const raw: unknown = Reflect.get(error, "data");
+    let data = raw;
+    if (typeof raw === "string")
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        data = raw;
+      }
+    return new SinchApiError(error, statusCode, data);
+  }
+  if (/did not return an access_token/iu.test(error.message))
+    return new SinchApiError(error, undefined, undefined);
+  return error;
+};
 
 const E164 = /^\+[1-9]\d{1,14}$/;
 const WHATSAPP_BUSINESS_SCOPED_USER_ID = /^[A-Z]{2}\.[A-Za-z0-9]+$/;
@@ -487,7 +606,7 @@ export const createSinchAdapter = (
             )
             .catch(() => undefined);
         }
-        throw error;
+        throw sinchError(error);
       }
       if (response.message_id === undefined) {
         if (claim?.disposition === "claimed") {

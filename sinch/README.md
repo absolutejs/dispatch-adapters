@@ -105,6 +105,57 @@ These are operational workflows, not legal certification. Your application
 remains responsible for consent evidence, privacy/terms, quiet hours, opt-out
 testing, and carrier-specific program rules.
 
+## Health
+
+Sending is watched by `@absolutejs/dispatch/health` (`dispatch_messaging`).
+The adapter tells it what each failure means: an error the Sinch SDK raises
+for a request is rethrown as a `SinchApiError` that keeps `statusCode` and the
+decoded `data` (the original is its `cause`) and adds `dispatchFailure`:
+
+- `UNAUTHENTICATED`, `PERMISSION_DENIED`, any 401 or 403, or the SDK's
+  "did not return an access_token": `credentials` (fails at once).
+- `RESOURCE_EXHAUSTED` or 429: `busy`. `UNAVAILABLE`, `INTERNAL`,
+  `DEADLINE_EXCEEDED` or any 5xx: `down`. A balance message or 402: `allowance`.
+- An error naming the recipient (invalid number, unknown contact or channel
+  identity, opted out): `person`, never counted. Any other 400: `refused`.
+- A send already in flight, or an idempotency key reused with another payload,
+  is a decision about that send and never counted.
+
+What sending can't see is the Sinch setup itself. If the webhook is removed,
+loses its signing secret or a trigger, or a channel credential stops being
+active, sends may still go out but receipts, replies and opt-outs stop
+arriving. `@absolutejs/dispatch-sinch/health` checks that:
+
+```ts
+import { createSinchReadinessHealthCheck } from "@absolutejs/dispatch-sinch/health";
+
+createHealthChecker({
+  checks: [
+    createSinchReadinessHealthCheck({
+      appId,
+      client: sinch,
+      requiredTransports: ["sms", "whatsapp"],
+      webhookUrl: "https://app.example/sinch",
+    }),
+  ],
+});
+```
+
+`sinch_readiness` uses the live part of `inspectSinchMessagingReadiness`
+(application binding, channel credentials, webhook binding, triggers, signing
+and, when asked, capability callbacks), leaving out the launch attestations. It
+asks Sinch at most once per `cacheMs` (default 10 min; a failed read is retried
+after 1 min). Refused credentials fail; a Sinch that can't be read only warns.
+`@absolutejs/health` is an optional peer dependency, needed only for this entry
+point.
+
+Webhook events go through the `@absolutejs/reliability` inbox and idempotent
+sends through its operation store, both watched there (`reliability_store`,
+`reliability_handlers`, `reliability_backlog`, `reliability_operations`,
+`reliability_review`). Forged or malformed webhooks are refusals and never
+counted. Registration client calls return their errors to the caller. Needs
+`@absolutejs/dispatch` 0.10.4 or later to read `dispatchFailure`.
+
 ## License
 
 Apache-2.0

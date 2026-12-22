@@ -7,7 +7,7 @@
     },
     "apns": {
       "name": "@absolutejs/dispatch-apns",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -25,7 +25,7 @@
     },
     "aws-end-user-messaging": {
       "name": "@absolutejs/dispatch-aws-end-user-messaging",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "@absolutejs/reliability": "^0.2.0",
@@ -46,7 +46,7 @@
     },
     "fcm": {
       "name": "@absolutejs/dispatch-fcm",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -66,7 +66,7 @@
     },
     "infobip": {
       "name": "@absolutejs/dispatch-infobip",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "@absolutejs/reliability": "^0.2.0",
@@ -85,7 +85,7 @@
     },
     "postmark": {
       "name": "@absolutejs/dispatch-postmark",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -105,7 +105,7 @@
     },
     "push-postgres": {
       "name": "@absolutejs/dispatch-push-postgres",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "@absolutejs/reliability": "^0.2.0",
@@ -124,7 +124,7 @@
     },
     "resend": {
       "name": "@absolutejs/dispatch-resend",
-      "version": "0.8.2",
+      "version": "0.8.3",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -157,6 +157,7 @@
         "@absolutejs/changelog": "^0.10.0",
         "@absolutejs/compliance": "0.7.2",
         "@absolutejs/dispatch": "0.10.0",
+        "@absolutejs/health": "0.7.0",
         "@sinch/sdk-core": "1.5.0",
         "@types/bun": "1.3.14",
         "@types/pg": "8.20.3",
@@ -167,10 +168,12 @@
       "peerDependencies": {
         "@absolutejs/compliance": ">=0.7.0 <0.8.0",
         "@absolutejs/dispatch": ">=0.7.0 <0.11.0",
+        "@absolutejs/health": ">=0.6.0 <0.8.0",
         "@sinch/sdk-core": ">=1.5.0 <2",
       },
       "optionalPeers": [
         "@absolutejs/compliance",
+        "@absolutejs/health",
       ],
     },
     "smsboosting": {
@@ -332,6 +335,8 @@
     "@absolutejs/execution": ["@absolutejs/execution@0.15.0", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" }, "peerDependencies": { "@absolutejs/agent-runtime": ">=0.3.0 <0.4.0", "drizzle-orm": ">=1.0.0-rc.6 <2" } }, "sha512-0TLanpj9oIRSmRlkJCjvX4rIkMTrI/OVDjCQfAHp2K5Oq1kqhvGWNsQcirvt2hh/GMm5jbXBW2+gqTSNRY8UgA=="],
 
     "@absolutejs/handoff": ["@absolutejs/handoff@0.1.2", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-Gp6/JAqKQbKESDm/3QLDh9t7QPbllz7u/vgmXrIR3WrPFAlAGOyjOwFLtRlR2xpFiqYv9tODi1NcJENsFoWK1Q=="],
+
+    "@absolutejs/health": ["@absolutejs/health@0.7.0", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" }, "peerDependencies": { "elysia": "^2.0.0-rc.0" }, "optionalPeers": ["elysia"] }, "sha512-YwVdvUzld3Yy/pSi0T82/iroqI4n+JIQMqy6LqGJSSyoXIvpJYO0WFZ+MJtJLRzfpLXwDmwi3Bcoh5gQLk7YnQ=="],
 
     "@absolutejs/manifest": ["@absolutejs/manifest@0.10.0", "", { "peerDependencies": { "typebox": ">=1.3.0 <2" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-aBzi7PPFfEl51DdJfB2XXT5KHBiLlB0KeNHsU68XnfeqZmjOtFdxlcxYjbGep94sDTCgAbapNLCT+D4azDL5Eg=="],
 
