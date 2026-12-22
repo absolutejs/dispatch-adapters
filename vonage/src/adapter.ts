@@ -69,13 +69,76 @@ export class VonageConfigurationError extends Error {
 }
 export class VonageIdempotencyConflictError extends Error {
   override name = "VonageIdempotencyConflictError";
+  /** A decision about this send, not Vonage failing: never counted. */
+  readonly dispatchFailure = "person";
 }
 export class VonageIdempotencyInFlightError extends Error {
   override name = "VonageIdempotencyInFlightError";
+  /** A decision about this send, not Vonage failing: never counted. */
+  readonly dispatchFailure = "person";
 }
 export class VonageIdempotencyIndeterminateError extends Error {
   override name = "VonageIdempotencyIndeterminateError";
 }
+
+/** What a failure says about the app's setup, read by `@absolutejs/dispatch`
+ *  health: `"person"` is the recipient's problem, never the app's. */
+export type VonageFailure =
+  | "allowance"
+  | "busy"
+  | "credentials"
+  | "down"
+  | "person"
+  | "refused"
+  | "sender";
+
+/* Read from the problem document's title and detail, then the status. */
+const VONAGE_TEXT: ReadonlyArray<readonly [RegExp, VonageFailure]> = [
+  [/throttl|too many requests|rate limit/iu, "busy"],
+  [/insufficient (?:funds|balance)|low balance|quota exceeded/iu, "allowance"],
+  [/(?:illegal|invalid|unknown) sender|sender (?:address|id)/iu, "sender"],
+  [
+    /(?:invalid|missing|illegal) (?:or missing )?(?:msisdn|number|recipient|to\b)|unroutable|unreachable|number barred|non-whitelisted destination|opted out/iu,
+    "person",
+  ],
+  [
+    /unauthori[sz]ed|invalid (?:credentials|api key|token)|forbidden/iu,
+    "credentials",
+  ],
+];
+
+export const vonageFailure = (
+  status: number | undefined,
+  text: string,
+): VonageFailure | undefined => {
+  for (const [pattern, failure] of VONAGE_TEXT)
+    if (pattern.test(text)) return failure;
+  if (status === 401 || status === 403) return "credentials";
+  if (status === 402) return "allowance";
+  if (status === 429) return "busy";
+  if (status !== undefined && status >= 500) return "down";
+  if (status !== undefined && status >= 400) return "refused";
+  return undefined;
+};
+
+/* Says what a Vonage SDK error (a VetchError holding the `Response`) means
+ * without replacing it, so callers' checks keep working. */
+const annotated = async (error: unknown) => {
+  if (!(error instanceof Error) || "dispatchFailure" in error) return error;
+  const response: unknown = Reflect.get(error, "response");
+  if (!(response instanceof Response)) return error;
+  const body = await response
+    .clone()
+    .text()
+    .catch(() => "");
+  const failure = vonageFailure(response.status, `${error.message} ${body}`);
+  if (failure)
+    Object.defineProperty(error, "dispatchFailure", {
+      configurable: true,
+      value: failure,
+    });
+  return error;
+};
 
 const E164 = /^\+[1-9]\d{1,14}$/;
 const UUID =
@@ -417,7 +480,7 @@ export const createVonageAdapter = (
             )
             .catch(() => undefined);
         }
-        throw error;
+        throw await annotated(error);
       }
       const result: MessagingDispatchResult = {
         at: now,
