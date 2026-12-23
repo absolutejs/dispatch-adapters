@@ -1,3 +1,4 @@
+import { recheckDispatchPermit } from "@absolutejs/dispatch";
 import {
   consumeDispatchPermit,
   dispatchJson,
@@ -187,6 +188,7 @@ export function createVerifiedTwilioAdapter(options: {
         check(valid(secret));
 
         const { transport, root, body, auth } = expected;
+        await recheckDispatchPermit(a);
         const { sid: id } = await dispatchJson(
           {
             url: root + ".json",

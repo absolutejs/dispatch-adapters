@@ -74,6 +74,7 @@ await assert.rejects(
   }).email(message),
 );
 assert.equal(sends, 0);
+let checks = 0;
 const dispatcher = createDispatcher({
   email: adapter,
   protection: {
@@ -87,10 +88,18 @@ const dispatcher = createDispatcher({
       expiresAt: Date.now() + 30000,
     }),
     authorize: async () => true,
+    preferences: { verify: async () => ++checks !== 4 },
     retriesDisabled: async () => true,
     verifyAcceptance: async (ctx, r) =>
       ctx.provider === "resend" && r.id === "offline",
   },
 });
 assert.equal((await dispatcher.email(message)).id, "offline");
+assert.equal(sends, 1);
+
+await assert.rejects(
+  dispatcher.email({ ...message, idempotencyKey: "v11:two" }),
+  /suppressed/i,
+);
+assert.equal(checks, 4);
 assert.equal(sends, 1);

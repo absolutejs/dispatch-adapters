@@ -1,3 +1,4 @@
+import { recheckDispatchPermit } from "@absolutejs/dispatch";
 import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import type {
   MessagingAdapter,
@@ -76,7 +77,7 @@ export function createSmsBoostingAdapter(
       },
     },
     async send(message: MessagingMessage) {
-      consumeDispatchPermit(message, "smsboosting");
+      const permit = consumeDispatchPermit(message, "smsboosting");
       if (
         message.to.transport !== "sms" ||
         !/^\+[1-9]\d{1,14}$/.test(message.to.address) ||
@@ -114,6 +115,7 @@ export function createSmsBoostingAdapter(
       const submit = async (): Promise<MessagingDispatchResult> => {
         if (message.sendAt && Date.parse(message.sendAt) <= Date.now())
           throw new Error("sendAt must be in the future");
+        await recheckDispatchPermit(permit);
         const id = await client.send(payload);
         return {
           id,

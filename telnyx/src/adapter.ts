@@ -1,3 +1,4 @@
+import { recheckDispatchPermit } from "@absolutejs/dispatch";
 import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import type {
   MessagingAction,
@@ -506,7 +507,7 @@ export const createTelnyxAdapter = (
       : { capabilities: options.capabilities }),
     name: "telnyx",
     send: async (message) => {
-      consumeDispatchPermit(message, "telnyx");
+      const permit = consumeDispatchPermit(message, "telnyx");
       const now = options.now?.() ?? Date.now();
       assertMessage(message, now, options.allowNativeScheduling === true);
       const resolved =
@@ -627,6 +628,7 @@ export const createTelnyxAdapter = (
           claim.token,
           options.now?.(),
         );
+      await recheckDispatchPermit(permit);
       let response: TelnyxMessageResponse;
       try {
         response =

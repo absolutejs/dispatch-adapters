@@ -5,6 +5,24 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
+						"instruction": "Upgrade Dispatch, configure verified recipient preferences and preserve firstObservedAt across synthetic retries. Persist STOP before acknowledgement. Review START separately."
+					},
+					"summary": "Recheck recipient permissions and preserve the first observed consent time across retries.",
+					"symbols": [
+						"createTwilioAdapter",
+						"TwilioLifecycleClaim"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.10.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Support Dispatch 0.13."
 				}

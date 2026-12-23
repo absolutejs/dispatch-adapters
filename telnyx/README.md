@@ -1,8 +1,18 @@
 # @absolutejs/dispatch-telnyx
 
+## Dispatch 0.14 migration
+
+Live routes require verified recipient preferences bound to the original operation
+before enqueue. Quarantine old jobs. Recheck permissions for each device, phone
+number and email address. Use a fresh key after any preference change. Examples
+below involving provider schedules, transport fallback, low-level sends or topic
+audiences are for offline fixtures only. Use explicit destinations and host queues.
+For consent webhooks persist authenticated STOP through recordStop before
+acknowledgement. START is evidence for separate clearance. Never grant on START.
+
 ## Breaking migration
 
-Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. See [Dispatch protection](https://github.com/absolutejs/dispatch#breaking-migration-to-011). Standalone send examples below illustrate payloads only. In production use a single shared copy of Dispatch and a host-approved route with protected results.
+Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.14 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. See [Dispatch protection](https://github.com/absolutejs/dispatch#breaking-migration-to-011). Standalone send examples below illustrate payloads only. In production use a single shared copy of Dispatch and a host-approved route with protected results.
 
 Production Telnyx SMS, MMS, and direct rich RCS for
 `@absolutejs/dispatch`. The package includes multi-account routing, atomic
@@ -13,8 +23,8 @@ registration helpers, and readiness diagnostics.
 ## Install
 
 ```sh
-bun add @absolutejs/dispatch@^0.5 @absolutejs/dispatch-telnyx telnyx
-bun add @absolutejs/compliance@^0.5 # when enforcing program consent
+bun add @absolutejs/dispatch@^0.14 @absolutejs/dispatch-telnyx telnyx
+bun add @absolutejs/compliance@^0.14 # when enforcing program consent
 ```
 
 All dependencies above are normal npm releases. No file overrides or package

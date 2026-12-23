@@ -8,6 +8,23 @@
 					"kind": "breaking",
 					"migration": {
 						"manual": true,
+						"instruction": "Upgrade Dispatch and configure verified recipient preferences before enqueue. Route authenticated STOP to durable destination blocks and review START independently."
+					},
+					"summary": "Require Dispatch 0.14 recipient permissions and current destination checks.",
+					"symbols": [
+						"createPostgresPushSubscriptionStore"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.7.0"
+		},
+		{
+			"changes": [
+				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
 						"instruction": "Stop old writers, apply the history migration and require owner and expected revision on changes."
 					},
 					"summary": "Fence Web Push credentials across account changes.",

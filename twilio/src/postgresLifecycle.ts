@@ -101,7 +101,7 @@ const createUnwatchedPostgresTwilioLifecycleStore = (
           [event.messageId],
         );
         const existingResult = await client.query(
-          "SELECT claim_token, claimed_until_ms, completed_at_ms FROM absolute_twilio_webhook_events_v2 WHERE event_id = $1 FOR UPDATE",
+          "SELECT claim_token, claimed_until_ms, completed_at_ms, payload FROM absolute_twilio_webhook_events_v2 WHERE event_id = $1 FOR UPDATE",
           [event.eventId],
         );
         const existing = existingResult.rows[0];
@@ -203,6 +203,12 @@ const createUnwatchedPostgresTwilioLifecycleStore = (
         return {
           claimToken,
           disposition,
+          ...(existing?.payload
+            ? {
+                firstObservedAt: (existing.payload as TwilioWebhookEvent)
+                  .occurredAt,
+              }
+            : {}),
           ...(previousStatus === undefined ? {} : { previousStatus }),
         };
       }),

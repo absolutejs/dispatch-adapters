@@ -29,8 +29,9 @@ const vault = new Map(),
     open: async (k, id) => vault.get(k + id),
   };
 const tenant = "tenant",
-  inbox = (provider, account) =>
+  inbox = (provider, account, recordStop) =>
     d.createPostgresDispatchInbox({
+      recordStop,
       scope: { tenant, provider, account, stream: "one" },
       runner,
       codec,
@@ -106,6 +107,53 @@ try {
         stream ? {} : params,
       ),
     };
+    if (!stream) {
+      const order = [];
+      const pipeline = t.createTwilioWebhookProcessor({
+        ...options,
+        managed: inbox("twilio", accountSid, async (input) => {
+          assert.equal(input.scope.tenant, tenant);
+          assert.equal(input.event.from.address, params.From);
+          order.push("blocked");
+          return true;
+        }),
+        consent: {
+          resolveScopes: async () => [{ tenant }],
+          ledger: {
+            grant: async () => order.push("grant"),
+            revoke: async () => order.push("revoked"),
+          },
+        },
+        onEvent: () => order.push("handler"),
+      });
+      for (const opt of ["STOP", "START"]) {
+        const values = { ...params, OptOutType: opt, Body: opt };
+        const signed = () =>
+          new Request(url, {
+            method: "POST",
+            headers: {
+              ...headers,
+              "x-twilio-signature": sdk.getExpectedTwilioSignature(
+                token,
+                url,
+                values,
+              ),
+            },
+            body: new URLSearchParams(values).toString(),
+          });
+        if (opt === "STOP") {
+          const unavailable = t.createTwilioWebhookProcessor({
+            ...options,
+            managed: inbox("twilio", accountSid, async () => false),
+            onEvent: () => order.push("unexpected"),
+          });
+          await assert.rejects(unavailable(signed()));
+          assert.deepEqual(order, []);
+        }
+        await pipeline(signed());
+      }
+      assert.deepEqual(order, ["blocked", "revoked", "handler", "handler"]);
+    }
     lost = true;
     await run(new Request(href, { headers, body, method: "POST" })).catch(
       () => {},
@@ -265,6 +313,7 @@ try {
           account,
           cutover: "new",
           ledger,
+          preferences: { verify: async () => true },
           retriesDisabled: route.retriesDisabled,
           verifyAcceptance: route.verifyAcceptance,
           authorize: async () => true,

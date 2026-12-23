@@ -48,6 +48,7 @@ export type TwilioWebhookEvent =
 export type TwilioLifecycleDisposition = "accepted" | "duplicate" | "stale";
 
 export type TwilioLifecycleClaim = {
+  firstObservedAt?: number;
   /** Present only when this worker owns delivery to the event consumer. */
   claimToken?: string;
   disposition: TwilioLifecycleDisposition;
@@ -212,7 +213,11 @@ const createUnwatchedMemoryTwilioLifecycleStore = (
         const claimToken = `memory-claim-${nextClaim++}`;
         existing.claimToken = claimToken;
         existing.claimedUntil = now() + claimTtlMs;
-        return { claimToken, disposition: "duplicate" };
+        return {
+          claimToken,
+          firstObservedAt: existing.event.occurredAt,
+          disposition: "duplicate",
+        };
       }
 
       if (event.kind !== "delivery") {

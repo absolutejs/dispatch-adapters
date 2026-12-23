@@ -1,3 +1,4 @@
+import { recheckDispatchPermit } from "@absolutejs/dispatch";
 import {
   dispatchInbox,
   type DispatchIntake,
@@ -337,10 +338,17 @@ export const createInfobipAdapter = (
   return {
     name: "infobip",
     send: async (message): Promise<MessagingDispatchResult> => {
-      consumeDispatchPermit(message, "infobip");
+      const permit = consumeDispatchPermit(message, "infobip");
+      if (
+        permit &&
+        (Object.keys(rawExtension(message)).length ||
+          options.channelNames?.[message.to.transport] !== undefined)
+      )
+        throw Error("Use explicit portable live sends");
       const payload = { messages: [makeMessage(options, message)] };
       if (options.validateBeforeSend)
         await post("/resource-management/1/messages/validate", payload);
+      await recheckDispatchPermit(permit);
       const response = await post("/messages-api/1/messages", payload);
       const responses = response?.messages;
       const first = Array.isArray(responses) ? responses[0] : undefined;

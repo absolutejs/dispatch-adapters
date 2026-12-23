@@ -67,6 +67,7 @@ test.skipIf(!process.env.DISPATCH_TEST_DATABASE_URL)(
         authorizationId: crypto.randomUUID(),
         expiresAt: Date.now() + 30000,
       }),
+      preferences: { verify: async () => true },
       retriesDisabled: async () => true,
       verifyAcceptance: async (a, r) =>
         JSON.stringify(await capture.load(a)) === JSON.stringify(r),
@@ -323,7 +324,11 @@ test.skipIf(!process.env.DISPATCH_TEST_DATABASE_URL)(
               false,
             );
           } else {
-            assert.equal(result.indeterminate, 1);
+            assert.equal(
+              mode === "topic" ? result.suppressed : result.indeterminate,
+              1,
+              mode,
+            );
             if (mode === "lost")
               assert.equal((await send(s.id)).indeterminate, 1);
             if (fail) {
@@ -370,9 +375,9 @@ test.skipIf(!process.env.DISPATCH_TEST_DATABASE_URL)(
           await assert.rejects(request("deny", "topic"));
           assert.equal(count, before);
           audience = true;
-          await request("topic", "topic");
-          await request("condition", "condition");
-          assert.equal(count, before + 2);
+          await assert.rejects(request("topic", "topic"));
+          await assert.rejects(request("condition", "condition"));
+          assert.equal(count, before);
         }
         adapter.dispose?.();
       }

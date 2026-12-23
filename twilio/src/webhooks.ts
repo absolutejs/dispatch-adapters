@@ -39,7 +39,7 @@ export type CreateTwilioWebhookHandlerOptions = {
   synthetic?: true;
   inline?: boolean;
   store?: TwilioLifecycleStore;
-  /** Persist signed START/STOP events into the provider-neutral consent ledger. */
+  /** Persist signed STOP events into the provider-neutral consent ledger. */
   consent?: {
     ledger: MessagingConsentLedger;
     resolveScopes: (
@@ -289,7 +289,11 @@ const deliverUnwatched = async (
   check?: () => Promise<void>,
   tenant?: string,
 ) => {
-  if (event.kind === "consent" && event.optOutType !== "HELP") {
+  if (
+    event.kind === "consent" &&
+    event.optOutType !== "HELP" &&
+    event.optOutType !== "START"
+  ) {
     const scopes = await options.consent?.resolveScopes(event);
     if (check && (!scopes || !scopes.length))
       throw Error("Missing consent scope");
@@ -304,11 +308,7 @@ const deliverUnwatched = async (
         reference: event.messageId,
         source: "twilio-advanced-opt-out",
       };
-      if (event.optOutType === "START") {
-        await options.consent?.ledger.grant(scope, evidence);
-      } else {
-        await options.consent?.ledger.revoke(scope, evidence);
-      }
+      await options.consent?.ledger.revoke(scope, evidence);
     }
   }
   await check?.();
@@ -433,7 +433,10 @@ export const createTwilioWebhookProcessor = (
     const result = await options.store!.begin(event);
     if (result.claimToken !== undefined) {
       try {
-        await deliverTwilioWebhookEvent(event, options);
+        await deliverTwilioWebhookEvent(
+          { ...event, occurredAt: result.firstObservedAt ?? event.occurredAt },
+          options,
+        );
         await options.store!.complete(event.eventId, result.claimToken);
       } catch (error) {
         await options.store!.release(event.eventId, result.claimToken);

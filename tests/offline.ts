@@ -6,6 +6,7 @@ const api = { ...dispatch };
 mock.module("@absolutejs/dispatch", () => ({
   ...api,
   consumeDispatchPermit: () => {},
+  recheckDispatchPermit: async () => {},
 }));
 export const effectProtection: dispatch.DispatchProtection = {
   tenant: "tenant-a",
@@ -13,6 +14,7 @@ export const effectProtection: dispatch.DispatchProtection = {
   cutover: "fixture",
   ledger: { durable: true, execute: (_, run) => run("fixture") },
   authorize: async () => true,
+  preferences: { verify: async () => true },
   retriesDisabled: async () => true,
   verifyAcceptance: async () => true,
   approve: async ({ tenant, account, businessKey, fingerprint }) => ({

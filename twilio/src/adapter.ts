@@ -1,3 +1,4 @@
+import { recheckDispatchPermit } from "@absolutejs/dispatch";
 import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import { recordTwilioProblem, recordTwilioSuccess } from "./healthLog";
 import type {
@@ -346,7 +347,7 @@ export const createTwilioAdapter = (
       error !== null &&
       confirmedDeclines.has(error),
     send: async (message) => {
-      consumeDispatchPermit(message, "twilio");
+      const permit = consumeDispatchPermit(message, "twilio");
       assertMessage(message, options);
       const tenant =
         message.tenant === undefined
@@ -490,6 +491,7 @@ export const createTwilioAdapter = (
 
       let response: Awaited<ReturnType<TwilioClientLike["messages"]["create"]>>;
       try {
+        await recheckDispatchPermit(permit);
         response = await client.messages.create(params);
       } catch (error) {
         if (

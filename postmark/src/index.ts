@@ -1,3 +1,4 @@
+import { recheckDispatchPermit } from "@absolutejs/dispatch";
 import { consumeDispatchPermit } from "@absolutejs/dispatch";
 /**
  * @absolutejs/dispatch-postmark — Postmark-backed `EmailAdapter` for
@@ -194,7 +195,7 @@ export const createPostmarkAdapter = (
   return {
     name: "postmark",
     send: async (message: EmailMessage) => {
-      consumeDispatchPermit(message, "postmark");
+      const permit = consumeDispatchPermit(message, "postmark");
       const From = message.from ?? options.defaultFrom;
       if (From === undefined || From.length === 0) {
         throw new Error(
@@ -205,6 +206,7 @@ export const createPostmarkAdapter = (
       const To = arrayOrUndefined(message.to) ?? "";
       const meta =
         message.metadata !== undefined ? mapMetadata(message.metadata) : {};
+      await recheckDispatchPermit(permit);
       const response = await client
         .sendEmail({
           From,

@@ -182,7 +182,7 @@ describe("Twilio webhook processing", () => {
     },
   );
 
-  test("persists signed START and STOP events into the consent ledger retry-safely", async () => {
+  test("persists signed STOP events into the consent ledger retry-safely", async () => {
     const scope = {
       programId: "acme-incident-alerts",
       purpose: "incident-alerts",
@@ -217,6 +217,7 @@ describe("Twilio webhook processing", () => {
     await expect(process(signedRequest(stop))).rejects.toThrow(
       "downstream unavailable",
     );
+    await Bun.sleep(5);
     await process(signedRequest(stop));
     expect(await ledger.decision(scope)).toMatchObject({
       allowed: false,

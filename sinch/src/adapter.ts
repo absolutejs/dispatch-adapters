@@ -1,3 +1,4 @@
+import { recheckDispatchPermit } from "@absolutejs/dispatch";
 import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import type { SinchClient } from "@sinch/sdk-core";
 import type {
@@ -443,7 +444,7 @@ export const createSinchAdapter = (
       : { capabilities: options.capabilities }),
     name: "sinch",
     send: async (message) => {
-      consumeDispatchPermit(message, "sinch");
+      const permit = consumeDispatchPermit(message, "sinch");
       if (message.sendAt !== undefined) {
         throw new SinchConfigurationError(
           "Sinch Conversation does not provide portable native scheduling; enqueue the dispatch operation",
@@ -477,6 +478,8 @@ export const createSinchAdapter = (
             ...(message.tenant === undefined ? {} : { tenant: message.tenant }),
             transport: sinchTransport,
           })) ?? message.to.address;
+        if (permit && address !== message.to.address)
+          throw Error("Recipient changed");
         return identityOf({ address, transport: sinchTransport });
       };
       const primary = await identityFor(message.to.transport);
@@ -592,6 +595,7 @@ export const createSinchAdapter = (
       }
       let response: { accepted_time?: Date; message_id?: string };
       try {
+        await recheckDispatchPermit(permit);
         response = await config.client.conversation.messages.send({
           sendMessageRequestBody: payload,
         } as unknown as Parameters<

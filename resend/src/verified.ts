@@ -1,3 +1,4 @@
+import { recheckDispatchPermit } from "@absolutejs/dispatch";
 import {
   consumeDispatchPermit,
   dispatchJson,
@@ -126,6 +127,7 @@ export function createVerifiedResendAdapter(options: {
           secret = await credential();
         check(valid(secret));
 
+        await recheckDispatchPermit(a);
         const { id } = await dispatchJson(
           {
             url: "https://api.resend.com/emails",

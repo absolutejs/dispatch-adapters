@@ -373,6 +373,7 @@ async function applyEffects(
   if (
     event.kind === "consent" &&
     event.action !== "help" &&
+    event.action === "revoke" &&
     options.consentLedger !== undefined
   ) {
     if (event.from === undefined) {
@@ -399,11 +400,7 @@ async function applyEffects(
         idempotencyKey: `vonage:${event.eventId}:${scope.programId}:${event.from.transport}`,
         source: "vonage-opt-out",
       };
-      if (event.action === "grant") {
-        await options.consentLedger.grant(fullScope, evidence);
-      } else {
-        await options.consentLedger.revoke(fullScope, evidence);
-      }
+      await options.consentLedger.revoke(fullScope, evidence);
     }
   }
   await check?.();

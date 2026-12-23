@@ -1,3 +1,4 @@
+import { recheckDispatchPermit } from "@absolutejs/dispatch";
 import {
   createDispatcher,
   type DispatchProtection,
@@ -253,7 +254,7 @@ export const createResendAdapter = (
   return {
     name: "resend",
     send: async (message: EmailMessage) => {
-      consumeDispatchPermit(message, "resend");
+      const permit = consumeDispatchPermit(message, "resend");
       const from = message.from ?? options.defaultFrom;
       if (from === undefined || from.length === 0) {
         throw new Error(
@@ -277,6 +278,7 @@ export const createResendAdapter = (
               ...(message.text !== undefined ? { text: message.text } : {}),
             }
           : { text: message.text! };
+      await recheckDispatchPermit(permit);
       const response = await client.emails.send(
         {
           ...content,

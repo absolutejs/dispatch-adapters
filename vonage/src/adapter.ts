@@ -1,3 +1,4 @@
+import { recheckDispatchPermit } from "@absolutejs/dispatch";
 import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import type { Vonage } from "@vonage/server-sdk";
 import type {
@@ -367,7 +368,7 @@ export const createVonageAdapter = (
       : { capabilities: options.capabilities }),
     name: "vonage",
     send: async (message) => {
-      consumeDispatchPermit(message, "vonage");
+      const permit = consumeDispatchPermit(message, "vonage");
       if (message.sendAt !== undefined) {
         throw new VonageConfigurationError(
           "Vonage Messages does not provide native scheduling; enqueue the dispatch operation",
@@ -468,6 +469,7 @@ export const createVonageAdapter = (
       }
       let response: Awaited<ReturnType<VonageClientLike["messages"]["send"]>>;
       try {
+        await recheckDispatchPermit(permit);
         response = await config.client.messages.send(
           payload as Parameters<VonageClientLike["messages"]["send"]>[0],
         );

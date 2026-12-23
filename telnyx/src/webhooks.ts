@@ -309,6 +309,7 @@ async function applyEffects(
   if (
     event.kind === "consent" &&
     event.action !== "help" &&
+    event.action === "revoke" &&
     options.consentLedger !== undefined
   ) {
     if (event.from === undefined || !E164.test(event.from.address))
@@ -333,9 +334,7 @@ async function applyEffects(
         recipient: event.from.address,
         transport: event.from.transport,
       };
-      if (event.action === "grant")
-        await options.consentLedger.grant(fullScope, evidence);
-      else await options.consentLedger.revoke(fullScope, evidence);
+      await options.consentLedger.revoke(fullScope, evidence);
     }
   }
   await check?.();

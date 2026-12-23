@@ -1,3 +1,4 @@
+import { recheckDispatchPermit } from "@absolutejs/dispatch";
 import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import type { MessagingAdapter, MessagingContent } from "@absolutejs/dispatch";
 export { verifyWhatsAppChallenge, decodeWhatsAppWebhook } from "./webhook";
@@ -127,7 +128,7 @@ export function createWhatsAppCloudAdapter(
   return {
     name: provider,
     async send(message) {
-      consumeDispatchPermit(message, "whatsapp-cloud");
+      const permit = consumeDispatchPermit(message, "whatsapp-cloud");
       if (
         message.to.transport !== "whatsapp" ||
         (message.from &&
@@ -141,11 +142,12 @@ export function createWhatsAppCloudAdapter(
         message.sendAt ||
         message.fallbacks?.length ||
         message.privacy ||
-        message.idempotencyKey
+        (!permit && message.idempotencyKey)
       )
         throw new Error(
           "Scheduling, fallback routes, retention controls and idempotency keys are unsupported",
         );
+      await recheckDispatchPermit(permit);
       const response = await (options.fetch ?? fetch)(url, {
         method: "POST",
         redirect: "error",

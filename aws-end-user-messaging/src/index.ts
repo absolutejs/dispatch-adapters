@@ -1,3 +1,4 @@
+import { recheckDispatchPermit } from "@absolutejs/dispatch";
 import {
   dispatchInbox,
   type DispatchIntake,
@@ -246,13 +247,19 @@ const createUnwatchedAwsAdapter = (
 ): MessagingAdapter => ({
   name: "aws-end-user-messaging",
   send: async (message) => {
-    consumeDispatchPermit(message, "aws-end-user-messaging");
+    const permit = consumeDispatchPermit(message, "aws-end-user-messaging");
+    if (
+      permit &&
+      (message.extensions?.aws !== undefined || options.dryRun === true)
+    )
+      throw Error("Use explicit portable live sends");
     const transport = message.to.transport;
     if (transport === "whatsapp") {
       if (!options.socialClient || !options.whatsappPhoneNumberId)
         throw new Error(
           "[dispatch-aws-end-user-messaging] socialClient and whatsappPhoneNumberId are required for WhatsApp",
         );
+      await recheckDispatchPermit(permit);
       const output = await options.socialClient.send(
         new SendWhatsAppMessageCommand({
           message: new TextEncoder().encode(
@@ -283,6 +290,7 @@ const createUnwatchedAwsAdapter = (
         throw new Error(
           "[dispatch-aws-end-user-messaging] AWS Notify requires template content",
         );
+      await recheckDispatchPermit(permit);
       const output = await options.client.send(
         new SendNotifyTextMessageCommand({
           ...base,
@@ -310,6 +318,7 @@ const createUnwatchedAwsAdapter = (
         throw new Error(
           "[dispatch-aws-end-user-messaging] originationIdentity is required for MMS",
         );
+      await recheckDispatchPermit(permit);
       const output = await options.client.send(
         new SendMediaMessageCommand({
           ...base,
@@ -334,6 +343,7 @@ const createUnwatchedAwsAdapter = (
         throw new Error(
           "[dispatch-aws-end-user-messaging] originationIdentity is required for rich RCS",
         );
+      await recheckDispatchPermit(permit);
       const output = await options.client.send(
         new SendRcsMessageCommand({
           ...base,
@@ -352,6 +362,7 @@ const createUnwatchedAwsAdapter = (
       throw new Error(
         "[dispatch-aws-end-user-messaging] text content is required",
       );
+    await recheckDispatchPermit(permit);
     const output = await options.client.send(
       new SendTextMessageCommand({
         ...base,

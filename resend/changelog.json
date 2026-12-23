@@ -5,6 +5,23 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
+						"instruction": "Upgrade Dispatch and configure verified recipient preferences before enqueue. Route authenticated STOP to durable destination blocks and review START independently."
+					},
+					"summary": "Require Dispatch 0.14 recipient permissions and current destination checks.",
+					"symbols": [
+						"createResendAdapter"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.10.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Support Dispatch 0.13."
 				}
