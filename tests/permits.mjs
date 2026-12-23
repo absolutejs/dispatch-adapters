@@ -37,8 +37,12 @@ for (const p of workspaces) {
   const mod = await import("../" + p + "/dist/index.js");
   const factory = Object.keys(mod).find((k) => /^create.*Adapter$/.test(k));
   assert(factory, p);
-  const a = mod[factory](opts);
-  await assert.rejects(async () => a.send({}), /Dispatch authorization/, p);
+  const a = mod[factory](p === "fcm" ? { projectId: "site" } : opts);
+  await assert.rejects(
+    async () => a.send({}),
+    /Dispatch authorization|Native push evidence/,
+    p,
+  );
   console.log("Standalone send blocked", p);
 }
 assert.equal(touched, 0);

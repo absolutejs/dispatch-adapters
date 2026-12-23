@@ -46,6 +46,7 @@ describe("what an APNs failure means for health", () => {
 test("a key that can't sign is a credentials problem, raised before any request", async () => {
   let requests = 0;
   const adapter = createApnsAdapter({
+    synthetic: true,
     bundleId: "com.absolute.site",
     keyId: "ABC123DEFG",
     privateKey:

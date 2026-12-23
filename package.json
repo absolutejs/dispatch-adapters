@@ -1,7 +1,7 @@
 {
 	"name": "dispatch-adapters",
 	"private": true,
-	"devDependencies": { "@absolutejs/dispatch": "0.11.1" },
+	"devDependencies": { "@absolutejs/dispatch": "0.12.0" },
 	"description": "Monorepo root for @absolutejs/dispatch vendor adapters. Subpackages live in ./<name>/ and publish independently.",
 	"repository": {
 		"type": "git",

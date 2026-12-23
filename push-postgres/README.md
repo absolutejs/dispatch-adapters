@@ -2,7 +2,11 @@
 
 ## Breaking migration
 
-Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. See [Dispatch protection](https://github.com/absolutejs/dispatch#breaking-migration-to-011). Use inventoryLegacyDispatch with a read-only runner and paginate by operationId. Retain the entire original table for reconciliation. Legacy claims are incompatible with live grants.
+Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.12 grants and a fresh reviewed cutover prefix. See [Dispatch protection](https://github.com/absolutejs/dispatch#native-push-cutover-in-012). Use inventoryLegacyDispatch with a read-only runner and paginate by operationId. Retain the entire original table for reconciliation. Legacy claims are incompatible with live grants.
+
+Stop old workers before applying PUSH_SUBSCRIPTION_POSTGRES_SCHEMA. Retain old rows for inventory. Require a verified new registration for each device and pass the adapter's nativeRoute as route. Configure protection.native.verifyRegistration and protection.native.capture. Apply DISPATCH_CAPTURE_SQL and use createPostgresDispatchCapture with a protected codec. Record exact attempts in protected storage before authorizing them. A matching response confirms provider acceptance. Use PUSH_ACK_SCHEMA_SQL and createPostgresPushAcknowledgements with independent proof from the registered device for delivery.
+
+After a failed retirement write, recoverNativePush checks the protected receipt and retires only the original revision. Investigate missing evidence without resending. Never run old and new writers together.
 
 Production persistence for the provider-neutral push lifecycle in `@absolutejs/dispatch`.
 

@@ -2,7 +2,11 @@
 
 ## Breaking migration
 
-Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. See [Dispatch protection](https://github.com/absolutejs/dispatch#breaking-migration-to-011). Standalone send examples below illustrate payloads only. In production use a single shared copy of Dispatch and a host-approved route with protected results.
+Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.12 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. See [Dispatch protection](https://github.com/absolutejs/dispatch#native-push-cutover-in-012). Standalone send examples below illustrate payloads only. In production use a single shared copy of Dispatch and a host-approved route with protected results.
+
+Stop old workers before applying PUSH_SUBSCRIPTION_POSTGRES_SCHEMA. Retain old rows for inventory. Require a verified new registration for each device and pass the adapter's nativeRoute as route. Configure protection.native.verifyRegistration and protection.native.capture. Apply DISPATCH_CAPTURE_SQL and use createPostgresDispatchCapture with a protected codec. Record exact attempts in protected storage before authorizing them. A matching response confirms provider acceptance. Use PUSH_ACK_SCHEMA_SQL and createPostgresPushAcknowledgements with independent proof from the registered device for delivery.
+
+After a failed retirement write, recoverNativePush checks the protected receipt and retires only the original revision. Investigate missing evidence without resending. Never run old and new writers together.
 
 Apple Push Notification service HTTP/2 `PushAdapter` for
 `@absolutejs/dispatch`. It signs ES256 provider JWTs, reuses them for fifty
@@ -28,25 +32,6 @@ Call `apns.dispose()` during shutdown to drain its HTTP/2 sessions. Use
 badge, sound, category, collapse, expiration, and mutable-content controls are
 available through message metadata.
 
-## Health
+Live operation uses the built-in single-attempt transport. Only isolated synthetic fixtures may inject a transport. Keep provider credentials out of fixtures. Return the opaque absolutePushReceipt field from the device through an independently authenticated acknowledgement endpoint. Never treat the field alone as identity.
 
-Sending is watched by `@absolutejs/dispatch/health` (`dispatch_push`, and
-`dispatch_push_tokens` for devices APNs switches off), so this adapter has no
-checks of its own. It tells those checks what each failure means: every
-`ApnsDispatchError` carries `dispatchFailure`, read from Apple's `reason`.
-
-- One device's problem never counts: `BadDeviceToken`, `DeviceTokenNotForTopic`,
-  `ExpiredToken`, `Unregistered`.
-- The app's own key, certificate or topic fails at once as `credentials`:
-  `InvalidProviderToken`, `ExpiredProviderToken`, `MissingProviderToken`,
-  `BadCertificate`, `BadCertificateEnvironment`, `BadEnvironmentKeyInToken`,
-  `BadTopic`, `MissingTopic`, `TopicDisallowed`, `Forbidden`.
-- `TooManyRequests` and `TooManyProviderTokenUpdates` are `busy`; `IdleTimeout`
-  is `timeout`; `InternalServerError`, `ServiceUnavailable`, `Shutdown` and any
-  other 5xx are `down`.
-- Payloads and headers APNs rejects (`PayloadTooLarge`, `BadPriority`, …) are
-  `refused`. Other reasons are left to the status and text.
-
-A `.p8` key that can't sign a provider token throws `ApnsProviderKeyError`
-(`credentials`) before any request is made. Needs `@absolutejs/dispatch` 0.10.4
-or later to read `dispatchFailure`.
+Dispatch supplies the apns-id. Omit metadata.id. Use the exact team, application topic and environment for each route. Only a matching 410 with ExpiredToken or Unregistered and an invalidation time within this registration can retire it. Hold other failures for review.

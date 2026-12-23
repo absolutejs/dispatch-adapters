@@ -1,4 +1,8 @@
-import { consumeDispatchPermit } from "@absolutejs/dispatch";
+import { request as httpsRequest } from "node:https";
+import {
+  consumeNativePushPermit,
+  consumeDispatchPermit,
+} from "@absolutejs/dispatch";
 import type { PushAdapter, PushMessage } from "@absolutejs/dispatch";
 import { GoogleAuth } from "google-auth-library";
 
@@ -17,6 +21,7 @@ export type GoogleAuthLike = {
 };
 
 export type CreateFcmAdapterOptions = {
+  synthetic?: true;
   projectId: string;
   auth?: GoogleAuthLike;
   credentials?: Record<string, unknown>;
@@ -182,7 +187,16 @@ const responseError = async (response: Response) => {
 export const createFcmAdapter = (
   options: CreateFcmAdapterOptions,
 ): PushAdapter => {
-  if (!options.projectId.trim())
+  options = { ...options };
+  const synthetic = options.synthetic === true;
+  if (
+    synthetic
+      ? !options.fetch || !options.auth
+      : options.fetch !== undefined || options.origin !== undefined
+  )
+    throw Error("FCM transport requires explicit offline fixtures");
+  const nativeRoute = "fcm:" + options.projectId;
+  if (!/^[a-zA-Z0-9_-]+$/.test(options.projectId) || !options.projectId.trim())
     throw new Error("[dispatch-fcm] projectId is required");
   const auth =
     options.auth ??
@@ -195,55 +209,21 @@ export const createFcmAdapter = (
 
   return {
     name: "fcm",
+    nativeRoute,
     send: async (message) => {
-      consumeDispatchPermit(message, "fcm");
+      const permit = synthetic
+        ? undefined
+        : consumeNativePushPermit(message, "fcm", nativeRoute);
+      if (synthetic) consumeDispatchPermit(message, "fcm");
+      if (permit) validateFcmMessage(message);
       const accessToken = await accessTokenFor(auth);
-      const notification =
-        message.title === undefined
-          ? { body: message.body }
-          : { body: message.body, title: message.title };
-      const data = stringData(portableData(message));
-      const declaredAndroid = objectMetadata(message.metadata, "android");
-      const android =
-        message.sound || message.deepLink
-          ? {
-              ...(declaredAndroid ?? {}),
-              notification: {
-                ...((declaredAndroid?.notification as Record<
-                  string,
-                  unknown
-                >) ?? {}),
-                ...(message.deepLink ? { click_action: message.deepLink } : {}),
-                ...(message.sound ? { sound: message.sound } : {}),
-              },
-            }
-          : declaredAndroid;
-      const apns = objectMetadata(message.metadata, "apns");
-      const declaredWebpush = objectMetadata(message.metadata, "webpush");
-      const webpush = message.deepLink
-        ? {
-            ...(declaredWebpush ?? {}),
-            fcm_options: {
-              ...((declaredWebpush?.fcm_options as Record<string, unknown>) ??
-                {}),
-              link: message.deepLink,
-            },
-          }
-        : declaredWebpush;
+      const body = encode(message, permit?.key);
+      if (permit) {
+        if (Buffer.byteLength(body) > 65536) throw Error("Oversized push");
+        return permit.dispatch(() => post(endpoint, accessToken, body));
+      }
       const response = await request(endpoint, {
-        body: JSON.stringify({
-          message: {
-            ...targetFor(message),
-            ...(android ? { android } : {}),
-            ...(apns ? { apns } : {}),
-            ...(data ? { data } : {}),
-            notification,
-            ...(webpush ? { webpush } : {}),
-          },
-          ...(message.metadata?.validateOnly === true
-            ? { validate_only: true }
-            : {}),
-        }),
+        body,
         headers: {
           authorization: `Bearer ${accessToken}`,
           "content-type": "application/json; charset=utf-8",
@@ -262,3 +242,151 @@ export const createFcmAdapter = (
     },
   };
 };
+
+function encode(message: PushMessage, receipt?: string) {
+  const notification =
+    message.title === undefined
+      ? { body: message.body }
+      : { body: message.body, title: message.title };
+  const data = stringData(portableData(message));
+  const declaredAndroid = objectMetadata(message.metadata, "android");
+  const android =
+    message.sound || message.deepLink
+      ? {
+          ...(declaredAndroid ?? {}),
+          notification: {
+            ...((declaredAndroid?.notification as Record<string, unknown>) ??
+              {}),
+            ...(message.deepLink ? { click_action: message.deepLink } : {}),
+            ...(message.sound ? { sound: message.sound } : {}),
+          },
+        }
+      : declaredAndroid;
+  const apns = objectMetadata(message.metadata, "apns");
+  const declaredWebpush = objectMetadata(message.metadata, "webpush");
+  const webpush = message.deepLink
+    ? {
+        ...(declaredWebpush ?? {}),
+        fcm_options: {
+          ...((declaredWebpush?.fcm_options as Record<string, unknown>) ?? {}),
+          link: message.deepLink,
+        },
+      }
+    : declaredWebpush;
+  return JSON.stringify({
+    message: {
+      ...targetFor(message),
+      ...(android ? { android } : {}),
+      ...(apns ? { apns } : {}),
+      ...(receipt
+        ? { data: { ...data, absolutePushReceipt: receipt } }
+        : data
+          ? { data }
+          : {}),
+      notification,
+      ...(webpush ? { webpush } : {}),
+    },
+    ...(message.metadata?.validateOnly === true ? { validate_only: true } : {}),
+  });
+}
+/** Offline validation only. Does not contact FCM. */
+export function validateFcmMessage(message: PushMessage) {
+  const type = message.metadata?.targetType ?? "token";
+  const android = objectMetadata(message.metadata, "android"),
+    web = objectMetadata(message.metadata, "webpush"),
+    apple = objectMetadata(message.metadata, "apns");
+  if (
+    !message.to.trim() ||
+    !["token", "topic", "condition"].includes(String(type)) ||
+    typeof type !== "string" ||
+    message.metadata?.validateOnly !== undefined ||
+    message.data?.absolutePushReceipt !== undefined ||
+    android?.data !== undefined ||
+    web?.data !== undefined ||
+    (apple?.payload as Record<string, unknown> | undefined)
+      ?.absolutePushReceipt !== undefined ||
+    (type === "token" && message.to.startsWith("/topics/")) ||
+    Buffer.byteLength(encode(message, "0".repeat(64))) > 65536
+  )
+    throw Error("Invalid FCM push");
+  return true;
+}
+function post(
+  url: string,
+  token: string,
+  body: string,
+): Promise<import("@absolutejs/dispatch").NativePushResponse> {
+  return new Promise((resolve, reject) => {
+    const fail = () => reject(Error("FCM acceptance unavailable"));
+    const req = httpsRequest(
+      url,
+      {
+        method: "POST",
+        agent: false,
+        headers: {
+          authorization: "Bearer " + token,
+          "content-type": "application/json",
+          "content-length": Buffer.byteLength(body),
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on("error", fail);
+        res.on("aborted", fail);
+        res.on("data", (chunk) => {
+          size += chunk.length;
+          if (size > 65536 || chunks.length >= 1024) {
+            fail();
+            res.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on("end", () => {
+          try {
+            if (!res.complete) return fail();
+            const row = JSON.parse(
+              new TextDecoder("utf8", { fatal: true }).decode(
+                Buffer.concat(chunks),
+              ),
+            );
+            if (
+              res.statusCode === 200 &&
+              !row.error &&
+              typeof row.name === "string"
+            )
+              return resolve({ status: 200, id: row.name });
+            const e = row.error,
+              d = e?.details;
+            if (
+              res.statusCode === 404 &&
+              !row.name &&
+              e?.code === 404 &&
+              e.status === "NOT_FOUND" &&
+              Array.isArray(d) &&
+              d.length === 1 &&
+              d[0]["@type"] ===
+                "type.googleapis.com/google.firebase.fcm.v1.FcmError" &&
+              d[0].errorCode === "UNREGISTERED"
+            )
+              return resolve({ status: 404, reason: "UNREGISTERED" });
+            fail();
+          } catch {
+            fail();
+          }
+        });
+      },
+    );
+    const timer = setTimeout(() => {
+      fail();
+      req.destroy();
+    }, 10000);
+    req.on("error", fail);
+    req.on("close", () => {
+      clearTimeout(timer);
+      fail();
+    });
+    req.end(body);
+  });
+}

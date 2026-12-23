@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Support Dispatch 0.12 and its protected native push lifecycle."
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.6.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "breaking",
 					"migration": {
 						"manual": true,

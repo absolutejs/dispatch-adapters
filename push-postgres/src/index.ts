@@ -72,6 +72,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS absolute_push_subscriptions_credential_identit
   ON absolute_push_subscriptions (tenant, platform, credential_key);
 CREATE UNIQUE INDEX IF NOT EXISTS absolute_push_subscriptions_device_identity_idx
   ON absolute_push_subscriptions (tenant, platform, device_id);
+ALTER TABLE absolute_push_subscriptions ADD COLUMN IF NOT EXISTS registration_revision text;
+ALTER TABLE absolute_push_subscriptions ADD COLUMN IF NOT EXISTS native_route text;
+ALTER TABLE absolute_push_subscriptions ADD COLUMN IF NOT EXISTS retirement_key text;
 CREATE INDEX IF NOT EXISTS absolute_push_subscriptions_user_idx
   ON absolute_push_subscriptions (tenant, user_id) WHERE enabled;
 CREATE INDEX IF NOT EXISTS absolute_push_subscriptions_device_idx
@@ -81,6 +84,12 @@ CREATE INDEX IF NOT EXISTS absolute_push_subscriptions_topics_idx
 `;
 
 const subscriptionBase = (row: Record<string, unknown>) => ({
+  ...(row.native_route && row.registration_revision
+    ? {
+        route: String(row.native_route),
+        revision: String(row.registration_revision),
+      }
+    : {}),
   createdAt: Number(row.created_at_ms),
   deviceId: String(row.device_id),
   enabled: Boolean(row.enabled),
@@ -144,12 +153,31 @@ const credentialColumns = (subscription: PushSubscription) =>
 export const createPostgresPushSubscriptionStore = (
   runner: TransactionRunner,
 ): PushSubscriptionStore => ({
+  retire: async ({ id, revision, route, registeredAt, tenant, key }) =>
+    runner.transaction(async (client) => {
+      if (
+        ![id, revision, route, tenant, key].every(
+          (x) => typeof x === "string" && x.trim(),
+        ) ||
+        !Number.isSafeInteger(registeredAt)
+      )
+        throw Error("Invalid retirement");
+      const r = await client.query(
+        "UPDATE absolute_push_subscriptions SET enabled=false, invalid_reason='provider-invalid', retirement_key=$6,updated_at_ms=CASE WHEN enabled THEN $7 ELSE updated_at_ms END WHERE tenant=$1 AND id=$2 AND registration_revision=$3 AND native_route=$4 AND last_seen_at_ms=$5 AND (enabled OR retirement_key=$6) RETURNING id",
+        [tenant, id, revision, route, registeredAt, key, Date.now()],
+      );
+      return r.rows.length ? "retired" : "superseded";
+    }),
   disable: async ({ id, reason, tenant }) => {
     await runner.transaction(async (client) => {
-      await client.query(
-        "UPDATE absolute_push_subscriptions SET enabled = false, invalid_reason = $3, updated_at_ms = $4 WHERE tenant = $1 AND id = $2",
+      const result = await client.query(
+        "UPDATE absolute_push_subscriptions SET enabled = false, invalid_reason = $3, updated_at_ms = $4 WHERE tenant = $1 AND id = $2 AND platform = 'webpush' RETURNING id",
         [tenant, id, reason, Date.now()],
       );
+      if (!result.rows.length)
+        throw Error(
+          "Missing Web Push row or conditional native retirement required",
+        );
     });
   },
   list: (query: PushSubscriptionQuery) =>
@@ -160,13 +188,17 @@ export const createPostgresPushSubscriptionStore = (
         values.push(value);
         where.push(sql.replace("?", `$${values.length}`));
       };
-      if (query.ids) add("id = ANY(?::text[])", [...query.ids]);
+      if (query.ids)
+        add(
+          "id IN (SELECT jsonb_array_elements_text(?::text::jsonb))",
+          JSON.stringify(query.ids),
+        );
       if (query.userId) add("user_id = ?", query.userId);
       if (query.deviceId) add("device_id = ?", query.deviceId);
       if (query.platform) add("platform = ?", query.platform);
       if (query.topic) add("? = ANY(topics)", query.topic);
       const found = await client.query(
-        `SELECT tenant, id, user_id, device_id, platform, token, web_push_subscription, topics, locale, enabled, created_at_ms, updated_at_ms, last_seen_at_ms
+        `SELECT registration_revision,native_route,tenant, id, user_id, device_id, platform, token, web_push_subscription, topics, locale, enabled, created_at_ms, updated_at_ms, last_seen_at_ms
        FROM absolute_push_subscriptions WHERE ${where.join(" AND ")} ORDER BY id`,
         values,
       );
@@ -182,6 +214,13 @@ export const createPostgresPushSubscriptionStore = (
   },
   upsert: (subscription) =>
     runner.transaction(async (client) => {
+      subscription = structuredClone(subscription);
+      if (
+        subscription.platform !== "webpush" &&
+        !subscription.route?.startsWith(subscription.platform + ":")
+      )
+        throw Error("Verified native route required");
+      const revision = crypto.randomUUID();
       const credential = credentialColumns(subscription);
       const lockKeys = [
         `${subscription.tenant}:device:${subscription.platform}:${subscription.deviceId}`,
@@ -192,7 +231,7 @@ export const createPostgresPushSubscriptionStore = (
         lockKeys,
       );
       const existing = await client.query(
-        `SELECT tenant, id, user_id, device_id, platform, token, web_push_subscription, credential_key, topics, locale,
+        `SELECT registration_revision,native_route,tenant, id, user_id, device_id, platform, token, web_push_subscription, credential_key, topics, locale,
            enabled, created_at_ms, updated_at_ms, last_seen_at_ms
          FROM absolute_push_subscriptions
          WHERE tenant = $1 AND platform = $2 AND (device_id = $3 OR credential_key = $4)
@@ -211,17 +250,17 @@ export const createPostgresPushSubscriptionStore = (
           .map((row) => String(row.id));
         if (duplicateIds.length)
           await client.query(
-            "DELETE FROM absolute_push_subscriptions WHERE tenant = $1 AND id = ANY($2::text[])",
-            [subscription.tenant, duplicateIds],
+            "DELETE FROM absolute_push_subscriptions WHERE tenant = $1 AND id IN (SELECT jsonb_array_elements_text($2::text::jsonb))",
+            [subscription.tenant, JSON.stringify(duplicateIds)],
           );
         const updated = await client.query(
           `UPDATE absolute_push_subscriptions SET
              user_id = $3, device_id = $4, platform = $5, token = $6,
-             web_push_subscription = $7::jsonb, credential_key = $8,
-             topics = $9::text[], locale = $10, enabled = true,
-             invalid_reason = NULL, updated_at_ms = $11, last_seen_at_ms = $12
+             web_push_subscription = $7::text::jsonb, credential_key = $8,
+             topics = ARRAY(SELECT jsonb_array_elements_text($9::text::jsonb)), locale = $10, enabled = true,
+             retirement_key=NULL,registration_revision=$13,native_route=$14,invalid_reason = NULL, updated_at_ms = $11, last_seen_at_ms = $12
            WHERE tenant = $1 AND id = $2
-           RETURNING tenant, id, user_id, device_id, platform, token, web_push_subscription, topics,
+           RETURNING registration_revision,native_route,tenant, id, user_id, device_id, platform, token, web_push_subscription, topics,
              locale, enabled, created_at_ms, updated_at_ms, last_seen_at_ms`,
           [
             subscription.tenant,
@@ -232,10 +271,12 @@ export const createPostgresPushSubscriptionStore = (
             credential.token,
             credential.webPushSubscription,
             credential.credentialKey,
-            [...subscription.topics],
+            JSON.stringify(subscription.topics),
             subscription.locale ?? null,
             subscription.updatedAt,
             subscription.lastSeenAt,
+            revision,
+            subscription.route ?? null,
           ],
         );
         const row = updated.rows[0];
@@ -245,9 +286,9 @@ export const createPostgresPushSubscriptionStore = (
       }
       const result = await client.query(
         `INSERT INTO absolute_push_subscriptions
-        (tenant, id, user_id, device_id, platform, token, web_push_subscription, credential_key, topics, locale, enabled, created_at_ms, updated_at_ms, last_seen_at_ms)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9::text[], $10, true, $11, $12, $13)
-       RETURNING tenant, id, user_id, device_id, platform, token, web_push_subscription, topics, locale,
+        (tenant, id, user_id, device_id, platform, token, web_push_subscription, credential_key, topics, locale, enabled, created_at_ms, updated_at_ms, last_seen_at_ms,registration_revision,native_route)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::text::jsonb, $8, ARRAY(SELECT jsonb_array_elements_text($9::text::jsonb)), $10, true, $11, $12, $13,$14,$15)
+       RETURNING registration_revision,native_route,tenant, id, user_id, device_id, platform, token, web_push_subscription, topics, locale,
          enabled, created_at_ms, updated_at_ms, last_seen_at_ms`,
         [
           subscription.tenant,
@@ -258,11 +299,13 @@ export const createPostgresPushSubscriptionStore = (
           credential.token,
           credential.webPushSubscription,
           credential.credentialKey,
-          [...subscription.topics],
+          JSON.stringify(subscription.topics),
           subscription.locale ?? null,
           subscription.createdAt,
           subscription.updatedAt,
           subscription.lastSeenAt,
+          revision,
+          subscription.route ?? null,
         ],
       );
       const row = result.rows[0];

@@ -14,6 +14,7 @@ describe("FCM push adapter", () => {
     const requests: Array<{ body: unknown; headers: Headers; url: string }> =
       [];
     const adapter = createFcmAdapter({
+      synthetic: true,
       auth,
       fetch: async (input, init) => {
         requests.push({
@@ -77,6 +78,7 @@ describe("FCM push adapter", () => {
 
   test("normalizes topics and provider errors", async () => {
     const adapter = createFcmAdapter({
+      synthetic: true,
       auth,
       fetch: async (_input, init) => {
         expect(JSON.parse(String(init?.body))).toMatchObject({

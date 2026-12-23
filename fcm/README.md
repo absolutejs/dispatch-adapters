@@ -2,7 +2,11 @@
 
 ## Breaking migration
 
-Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. See [Dispatch protection](https://github.com/absolutejs/dispatch#breaking-migration-to-011). Standalone send examples below illustrate payloads only. In production use a single shared copy of Dispatch and a host-approved route with protected results.
+Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.12 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. See [Dispatch protection](https://github.com/absolutejs/dispatch#native-push-cutover-in-012). Standalone send examples below illustrate payloads only. In production use a single shared copy of Dispatch and a host-approved route with protected results.
+
+Stop old workers before applying PUSH_SUBSCRIPTION_POSTGRES_SCHEMA. Retain old rows for inventory. Require a verified new registration for each device and pass the adapter's nativeRoute as route. Configure protection.native.verifyRegistration and protection.native.capture. Apply DISPATCH_CAPTURE_SQL and use createPostgresDispatchCapture with a protected codec. Record exact attempts in protected storage before authorizing them. A matching response confirms provider acceptance. Use PUSH_ACK_SCHEMA_SQL and createPostgresPushAcknowledgements with independent proof from the registered device for delivery.
+
+After a failed retirement write, recoverNativePush checks the protected receipt and retires only the original revision. Investigate missing evidence without resending. Never run old and new writers together.
 
 Firebase Cloud Messaging HTTP v1 `PushAdapter` for `@absolutejs/dispatch`.
 It uses `google-auth-library` Application Default Credentials by default, so
@@ -19,26 +23,10 @@ const dispatcher = createDispatcher({
 });
 ```
 
-Use `/topics/name` or `metadata.targetType: 'topic'` for a topic. FCM data
+On explicitly approved direct routes use `metadata.targetType: 'topic'` for a topic. FCM data
 values are normalized to strings as required by HTTP v1. Advanced `android`,
 `apns`, and `webpush` objects can be supplied in message metadata.
 
-## Health
+Live operation uses the built-in single-attempt transport. Only isolated synthetic fixtures may inject a transport. Keep provider credentials out of fixtures. Return the opaque absolutePushReceipt field from the device through an independently authenticated acknowledgement endpoint. Never treat the field alone as identity.
 
-Sending is watched by `@absolutejs/dispatch/health` (`dispatch_push`, and
-`dispatch_push_tokens` for devices FCM switches off), so this adapter has no
-checks of its own. It tells those checks what each failure means: every
-`FcmDispatchError` carries `dispatchFailure`, read from FCM's error code.
-
-- One device's problem never counts: `UNREGISTERED`, and `INVALID_ARGUMENT`
-  when FCM says the registration token is invalid.
-- `INVALID_ARGUMENT` for anything else is the app's own message, `refused`.
-- `SENDER_ID_MISMATCH`, `THIRD_PARTY_AUTH_ERROR` (the APNs or web push key on
-  file), `PERMISSION_DENIED` and `UNAUTHENTICATED` fail at once as
-  `credentials`.
-- `QUOTA_EXCEEDED` is `busy`; `UNAVAILABLE`, `INTERNAL` and any other 5xx are
-  `down`.
-
-Google auth that returns no access token throws `FcmAuthError`
-(`credentials`). Needs `@absolutejs/dispatch` 0.10.4 or later to read
-`dispatchFailure`.
+Use metadata.targetType explicitly for topics or conditions with native.authorizeAudience. Fanout takes device tokens only. Use validateFcmMessage offline for local checks and omit validateOnly. The provider message name must match the authorized project. Only the typed UNREGISTERED response qualifies for retirement.

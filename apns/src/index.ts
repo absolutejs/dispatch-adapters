@@ -1,4 +1,7 @@
-import { consumeDispatchPermit } from "@absolutejs/dispatch";
+import {
+  consumeNativePushPermit,
+  consumeDispatchPermit,
+} from "@absolutejs/dispatch";
 import { createPrivateKey, sign } from "node:crypto";
 import { connect, type ClientHttp2Session } from "node:http2";
 import type { PushAdapter } from "@absolutejs/dispatch";
@@ -27,6 +30,7 @@ export type ApnsTransport = {
 };
 
 export type CreateApnsAdapterOptions = {
+  synthetic?: true;
   bundleId: string;
   keyId: string;
   privateKey: string;
@@ -163,14 +167,18 @@ const headerStrings = (headers: Record<string, unknown>) =>
     ]),
   );
 
-export const createApnsHttp2Transport = (): ApnsTransport => {
+const createApnsHttp2Transport = (): ApnsTransport => {
   const sessions = new Map<string, ClientHttp2Session>();
   const sessionFor = (origin: string) => {
     const existing = sessions.get(origin);
     if (existing && !existing.closed && !existing.destroyed) return existing;
     const session = connect(origin);
-    session.once("close", () => sessions.delete(origin));
-    session.once("error", () => sessions.delete(origin));
+    session.once("close", () => {
+      if (sessions.get(origin) === session) sessions.delete(origin);
+    });
+    session.on("error", () => {
+      if (sessions.get(origin) === session) sessions.delete(origin);
+    });
     session.once("goaway", () => session.close());
     sessions.set(origin, session);
 
@@ -191,15 +199,33 @@ export const createApnsHttp2Transport = (): ApnsTransport => {
         });
         let body = "";
         let responseHeaders: Record<string, unknown> = {};
+        const stop = () => {
+          reject(Error("APNs response unavailable"));
+          stream.destroy();
+        };
+        const timer = setTimeout(stop, 10000);
+        stream.once("close", () => {
+          clearTimeout(timer);
+          reject(Error("APNs response closed"));
+        });
+        stream.once("aborted", stop);
+        let size = 0,
+          records = 0;
         stream.setEncoding("utf8");
         stream.on("response", (headers) => {
           responseHeaders = headers;
         });
         stream.on("data", (chunk: string) => {
+          size += Buffer.byteLength(chunk);
+          if (size > 65536 || ++records > 1024) {
+            stop();
+            return;
+          }
           body += chunk;
         });
         stream.once("error", reject);
         stream.once("end", () => {
+          clearTimeout(timer);
           const headers = headerStrings(responseHeaders);
           resolve({
             body,
@@ -255,6 +281,28 @@ const responseError = (response: ApnsTransportResponse) => {
 export const createApnsAdapter = (
   options: CreateApnsAdapterOptions,
 ): ApnsAdapter => {
+  options = { ...options };
+  const synthetic = options.synthetic === true;
+  if (
+    synthetic
+      ? !options.transport
+      : options.clock !== undefined || options.transport !== undefined
+  )
+    throw Error("APNs transports require explicit offline fixtures");
+  if (
+    ![undefined, "sandbox", "production"].includes(options.environment) ||
+    ![options.teamId, options.bundleId, options.keyId].every(
+      (x) => typeof x === "string" && /^[a-zA-Z0-9_.-]+$/.test(x),
+    )
+  )
+    throw Error("Invalid APNs configuration");
+  const nativeRoute =
+    "apns:" +
+    options.teamId +
+    ":" +
+    options.bundleId +
+    ":" +
+    (options.environment ?? "production");
   for (const [name, value] of Object.entries({
     bundleId: options.bundleId,
     keyId: options.keyId,
@@ -290,8 +338,17 @@ export const createApnsAdapter = (
   return {
     dispose: () => transport.close?.(),
     name: "apns",
+    nativeRoute,
     send: async (message) => {
-      consumeDispatchPermit(message, "apns");
+      const permit = synthetic
+        ? undefined
+        : consumeNativePushPermit(message, "apns", nativeRoute);
+      if (synthetic) consumeDispatchPermit(message, "apns");
+      if (
+        permit &&
+        (message.metadata?.id !== undefined || !/^[a-f0-9]+$/i.test(message.to))
+      )
+        throw Error("APNs native target invalid");
       const metadata = message.metadata;
       const contentAvailable = metadata?.contentAvailable === true;
       const mutableContent = metadata?.mutableContent === true;
@@ -334,18 +391,20 @@ export const createApnsAdapter = (
           ? { absoluteActions: message.actions }
           : {}),
         ...(message.deepLink ? { absoluteDeepLink: message.deepLink } : {}),
+        ...(permit ? { absolutePushReceipt: permit.key } : {}),
         aps,
       });
       if (Buffer.byteLength(payload) > MAX_PAYLOAD_BYTES)
         throw new Error(
           `[dispatch-apns] payload exceeds ${MAX_PAYLOAD_BYTES} bytes`,
         );
-      const response = await transport.send({
+      const wire: ApnsTransportRequest = {
         headers: {
           authorization: `bearer ${providerToken()}`,
           "apns-priority": String(priority),
           "apns-push-type": pushType,
           "apns-topic": options.bundleId,
+          ...(permit ? { "apns-id": permit.uuid } : {}),
           ...(stringMetadata(metadata, "collapseId")
             ? { "apns-collapse-id": stringMetadata(metadata, "collapseId")! }
             : {}),
@@ -363,7 +422,18 @@ export const createApnsAdapter = (
         origin,
         path: `/3/device/${encodeURIComponent(message.to)}`,
         payload,
-      });
+      };
+      if (permit)
+        return permit.dispatch(async () => {
+          const r = await transport.send(wire);
+          const id = r.headers["apns-id"];
+          if (!id) throw Error("Missing APNs ID");
+          if (r.status === 200 && r.body === "") return { status: 200, id };
+          if (r.status !== 410) throw Error("APNs acceptance unavailable");
+          const { reason, timestamp } = JSON.parse(r.body);
+          return { id, status: 410, reason, timestamp };
+        });
+      const response = await transport.send(wire);
       if (response.status !== 200) throw responseError(response);
 
       return {

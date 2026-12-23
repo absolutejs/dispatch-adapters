@@ -16,6 +16,7 @@ describe("APNs push adapter", () => {
     const requests: ApnsTransportRequest[] = [];
     let now = 1_700_000_000_000;
     const adapter = createApnsAdapter({
+      synthetic: true,
       bundleId: "com.absolute.site",
       clock: () => now,
       keyId: "ABC123DEFG",
@@ -75,6 +76,7 @@ describe("APNs push adapter", () => {
     const tokens: string[] = [];
     let now = 1_700_000_000_000;
     const adapter = createApnsAdapter({
+      synthetic: true,
       bundleId: "com.absolute.site",
       clock: () => now,
       environment: "sandbox",

@@ -8,6 +8,7 @@ const auth = (token: string | null) => ({
 
 const answering = (status: number, error: object) =>
   createFcmAdapter({
+    synthetic: true,
     auth: auth("access-token"),
     fetch: async () => Response.json({ error }, { status }),
     projectId: "site",
@@ -80,6 +81,7 @@ describe("what an FCM failure means for health", () => {
 
   test("Google auth without a token is a credentials problem", async () => {
     const adapter = createFcmAdapter({
+      synthetic: true,
       auth: auth(null),
       fetch: async () => Response.json({}),
       projectId: "site",
