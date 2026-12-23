@@ -1,3 +1,4 @@
+import "../../tests/offline";
 import { describe, expect, test } from "bun:test";
 import { PinpointSMSVoiceV2Client } from "@aws-sdk/client-pinpoint-sms-voice-v2";
 import { SocialMessagingClient } from "@aws-sdk/client-socialmessaging";

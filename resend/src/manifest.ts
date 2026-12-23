@@ -98,7 +98,7 @@ export const manifest = defineManifest<CreateResendAdapterOptions>()({
       settings: Type.Object({}),
       title: "Resend installed effect driver",
       wiring: {
-        code: "createResendEffectAdapterDriver((apiKey) => new Resend(apiKey))",
+        code: "createResendEffectAdapterDriver(protection, (apiKey) => new Resend(apiKey))",
         imports: [
           {
             from: "@absolutejs/dispatch-resend",

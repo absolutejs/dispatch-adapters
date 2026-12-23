@@ -5,6 +5,23 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
+						"instruction": "Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt."
+					},
+					"summary": "Require a one-use Dispatch permit for every outbound adapter send.",
+					"symbols": [
+						"createPostmarkAdapter"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.2.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Failures tell Dispatch's health what they mean: every failure is a PostmarkSendError carrying Postmark's code, status and dispatchFailure, so an inactive recipient or invalid address (300, 406) never counts against the app, and a refused token (10), unapproved sender (400, 401, 412) or used-up credits (405) are reported as such instead of as a 422 refusal.",
 					"symbols": [

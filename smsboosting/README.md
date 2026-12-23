@@ -1,5 +1,9 @@
 # @absolutejs/dispatch-smsboosting
 
+## Breaking migration
+
+Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. See [Dispatch protection](https://github.com/absolutejs/dispatch#breaking-migration-to-011). Standalone send examples below illustrate payloads only. In production use a single shared copy of Dispatch and a host-approved route with protected results.
+
 Use SMSBoosting as an SMS provider for AbsoluteJS Dispatch. Configure the HTTPS API base URL issued for your gateway account. The public reference shows an IP and port. Confirm the production URL, account authentication mode and gateway time zone with SMSBoosting before sending live traffic.
 
 ```ts
@@ -12,7 +16,7 @@ const messaging = createSmsBoostingAdapter({
   password: process.env.SMSBOOSTING_PASSWORD!,
   defaultSender: "ACME",
 });
-const dispatch = createDispatcher({ messaging });
+const dispatch = createDispatcher({ protection, messaging });
 const receipt = await dispatch.messaging({
   to: { transport: "sms", address: "+12025550100" },
   content: { kind: "text", text: "Your order is ready." },

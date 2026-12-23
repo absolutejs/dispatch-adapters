@@ -1,3 +1,4 @@
+import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import { createPrivateKey, sign } from "node:crypto";
 import { connect, type ClientHttp2Session } from "node:http2";
 import type { PushAdapter } from "@absolutejs/dispatch";
@@ -290,6 +291,7 @@ export const createApnsAdapter = (
     dispose: () => transport.close?.(),
     name: "apns",
     send: async (message) => {
+      consumeDispatchPermit(message, "apns");
       const metadata = message.metadata;
       const contentAvailable = metadata?.contentAvailable === true;
       const mutableContent = metadata?.mutableContent === true;

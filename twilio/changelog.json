@@ -5,6 +5,23 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
+						"instruction": "Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt."
+					},
+					"summary": "Require a one-use Dispatch permit for every outbound adapter send.",
+					"symbols": [
+						"createTwilioAdapter"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.8.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Add `@absolutejs/dispatch-twilio/health`: checks for the package's own lifecycle, Event Streams and idempotency stores, the app's event handling, and keyed sends left with an unknown outcome. Twilio SDK errors and `TwilioSendError` carry `dispatchFailure` from Twilio's error codes, so dispatch health tells STOP replies, unusable senders, trial limits and outages apart. `createTwilioEventStreamProcessor` checks `publicUrl` when created instead of refusing every event.",
 					"symbols": [

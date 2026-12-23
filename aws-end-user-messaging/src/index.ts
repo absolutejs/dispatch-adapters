@@ -1,3 +1,4 @@
+import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import {
   CreateRegistrationCommand,
   DescribeConfigurationSetsCommand,
@@ -238,6 +239,7 @@ const createUnwatchedAwsAdapter = (
 ): MessagingAdapter => ({
   name: "aws-end-user-messaging",
   send: async (message) => {
+    consumeDispatchPermit(message, "aws-end-user-messaging");
     const transport = message.to.transport;
     if (transport === "whatsapp") {
       if (!options.socialClient || !options.whatsappPhoneNumberId)

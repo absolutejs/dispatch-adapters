@@ -5,6 +5,23 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
+						"instruction": "Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt."
+					},
+					"summary": "Require a one-use Dispatch permit for every outbound adapter send.",
+					"symbols": [
+						"createVonageAdapter"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.4.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Add `@absolutejs/dispatch-vonage/health` with `createVonageReadinessHealthCheck`, which asks Vonage (cached) whether the application still sends inbound messages and delivery events to the app, since a moved webhook stops receipts and opt-outs with no error. SDK errors from a send gain `dispatchFailure` from Vonage's problem document and status, so dispatch health tells throttling, a low balance, a rejected sender and a bad number apart; idempotency decisions are never counted.",
 					"symbols": [

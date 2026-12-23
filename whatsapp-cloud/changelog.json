@@ -5,6 +5,23 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
+						"instruction": "Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt."
+					},
+					"summary": "Require a one-use Dispatch permit for every outbound adapter send.",
+					"symbols": [
+						"createWhatsAppCloudAdapter"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.2.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "A refused send throws `WhatsAppCloudError` (same message) with `status`, Meta's `code` and `dispatchFailure`, so dispatch health tells an expired token, a payment problem, an unregistered number and an unreachable recipient apart.",
 					"symbols": [

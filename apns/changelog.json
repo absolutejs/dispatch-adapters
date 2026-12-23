@@ -5,6 +5,23 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
+						"instruction": "Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt."
+					},
+					"summary": "Require a one-use Dispatch permit for every outbound adapter send.",
+					"symbols": [
+						"createApnsAdapter"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.3.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Failures tell Dispatch's health what they mean: ApnsDispatchError carries dispatchFailure read from Apple's reason, so a device for another app (DeviceTokenNotForTopic) never counts against the app and a wrong topic fails as credentials instead of a refusal; a .p8 key that can't sign throws ApnsProviderKeyError (credentials) before any request.",
 					"symbols": [

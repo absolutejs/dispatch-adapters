@@ -1,5 +1,9 @@
 # @absolutejs/dispatch-twilio
 
+## Breaking migration
+
+Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. See [Dispatch protection](https://github.com/absolutejs/dispatch#breaking-migration-to-011). Standalone send examples below illustrate payloads only. In production use a single shared copy of Dispatch and a host-approved route with protected results.
+
 Production Twilio SMS, MMS, RCS, and WhatsApp for `@absolutejs/dispatch`, with
 consent enforcement, signed webhooks and Event Streams, carrier-registration
 helpers, bounded durable inboxes, and operational readiness checks.
@@ -24,6 +28,7 @@ const accountSid = process.env.TWILIO_ACCOUNT_SID!;
 const client = new Twilio(accountSid, process.env.TWILIO_AUTH_TOKEN!);
 
 const dispatcher = createDispatcher({
+  protection,
   messaging: createTwilioAdapter({
     accountSid,
     client,
@@ -265,11 +270,11 @@ import { createTwilioHealthChecks } from "@absolutejs/dispatch-twilio/health";
 const checker = createHealthChecker({ checks: createTwilioHealthChecks() });
 ```
 
-| Check | Fails when |
-| --- | --- |
-| `twilio_store` | The lifecycle, Event Streams or idempotency store can't be reached, refuses the app's role or credentials, or its tables are missing. |
-| `twilio_handlers` | The app keeps failing to handle status callbacks, replies, opt-outs or Event Streams events (keyed by event kind or type). |
-| `twilio_operations` | Keyed sends are left with an unknown outcome because a worker stopped mid-way. |
+| Check               | Fails when                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `twilio_store`      | The lifecycle, Event Streams or idempotency store can't be reached, refuses the app's role or credentials, or its tables are missing. |
+| `twilio_handlers`   | The app keeps failing to handle status callbacks, replies, opt-outs or Event Streams events (keyed by event kind or type).            |
+| `twilio_operations` | Keyed sends are left with an unknown outcome because a worker stopped mid-way.                                                        |
 
 A stale claim, a duplicate event, a conflicting idempotency payload and forged
 or malformed webhooks are answers, never failures. `createTwilioEventStreamProcessor`

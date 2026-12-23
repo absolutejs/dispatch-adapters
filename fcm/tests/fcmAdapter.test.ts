@@ -1,3 +1,4 @@
+import "../../tests/offline";
 import { createDispatcher } from "@absolutejs/dispatch";
 import { describe, expect, test } from "bun:test";
 import { createFcmAdapter } from "../src";
@@ -25,7 +26,10 @@ describe("FCM push adapter", () => {
       },
       projectId: "site",
     });
-    const result = await createDispatcher({ push: adapter }).push({
+    const result = await createDispatcher({
+      synthetic: true,
+      push: adapter,
+    }).push({
       actions: [
         { id: "open", label: "Open", deepLink: "absolute://deployments/1" },
       ],

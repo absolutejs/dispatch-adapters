@@ -1,3 +1,4 @@
+import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import type {
   MessagingAdapter,
   MessagingDispatchResult,
@@ -75,6 +76,7 @@ export function createSmsBoostingAdapter(
       },
     },
     async send(message: MessagingMessage) {
+      consumeDispatchPermit(message, "smsboosting");
       if (
         message.to.transport !== "sms" ||
         !/^\+[1-9]\d{1,14}$/.test(message.to.address) ||

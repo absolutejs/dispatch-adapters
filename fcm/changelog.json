@@ -5,6 +5,23 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
+						"instruction": "Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt."
+					},
+					"summary": "Require a one-use Dispatch permit for every outbound adapter send.",
+					"symbols": [
+						"createFcmAdapter"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.3.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Failures tell Dispatch's health what they mean: FcmDispatchError carries dispatchFailure read from FCM's error code, so an invalid registration token (INVALID_ARGUMENT) never counts against the app while a malformed message is a refusal, and the APNs or web push key on file (THIRD_PARTY_AUTH_ERROR) fails as credentials. Google auth without a token throws FcmAuthError (credentials).",
 					"symbols": [

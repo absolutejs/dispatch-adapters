@@ -7,7 +7,7 @@ export const manifest = defineManifest<Record<string, never>>()({
     accent: "#336791",
     category: "messaging",
     description:
-      "PostgreSQL-backed push device registry and fenced fanout idempotency for @absolutejs/dispatch.",
+      "PostgreSQL-backed push device registry and legacy operation inventory for @absolutejs/dispatch.",
     docsUrl:
       "https://github.com/absolutejs/dispatch-adapters/tree/main/push-postgres",
     name: "@absolutejs/dispatch-push-postgres",
@@ -46,7 +46,7 @@ export const manifest = defineManifest<Record<string, never>>()({
       from: "@absolutejs/dispatch-push-postgres",
       requires: { env: [], peers: [] },
       settings: Type.Object({}),
-      title: "PostgreSQL push fanout claims",
+      title: "Legacy fanout claims for offline inspection only",
       wiring: {
         code: "createPostgresPushFanoutClaimStore(idempotencyStore)",
         imports: [

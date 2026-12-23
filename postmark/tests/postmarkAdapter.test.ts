@@ -1,3 +1,4 @@
+import "../../tests/offline";
 import { describe, expect, test } from "bun:test";
 import { createDispatcher } from "@absolutejs/dispatch";
 import {
@@ -32,7 +33,7 @@ describe("createPostmarkAdapter", () => {
   test("maps EmailMessage fields to Postmark params", async () => {
     const mock = makeMockPostmark();
     const adapter = createPostmarkAdapter({ client: mock.client });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     await dispatcher.email({
       from: "sender@acme.io",
       subject: "Welcome",
@@ -51,7 +52,7 @@ describe("createPostmarkAdapter", () => {
   test("returns Postmark MessageID as DispatchResult.id", async () => {
     const mock = makeMockPostmark();
     const adapter = createPostmarkAdapter({ client: mock.client });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     const result = await dispatcher.email({
       from: "s@acme.io",
       subject: "s",
@@ -68,7 +69,7 @@ describe("createPostmarkAdapter", () => {
       client: mock.client,
       defaultFrom: "no-reply@acme.io",
     });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     await dispatcher.email({ subject: "s", text: "t", to: "a@b.c" });
     expect(mock.calls[0]!.From).toBe("no-reply@acme.io");
   });
@@ -77,6 +78,7 @@ describe("createPostmarkAdapter", () => {
     const mock = makeMockPostmark();
     const adapter = createPostmarkAdapter({ client: mock.client });
     const dispatcher = createDispatcher({
+      synthetic: true,
       email: adapter,
       onError: () => {},
     });
@@ -88,7 +90,7 @@ describe("createPostmarkAdapter", () => {
   test("array to is joined with commas (Postmark accepts CSV)", async () => {
     const mock = makeMockPostmark();
     const adapter = createPostmarkAdapter({ client: mock.client });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     await dispatcher.email({
       from: "s@acme.io",
       subject: "s",
@@ -101,7 +103,7 @@ describe("createPostmarkAdapter", () => {
   test("cc/bcc/replyTo/headers/htmlBody all pass through", async () => {
     const mock = makeMockPostmark();
     const adapter = createPostmarkAdapter({ client: mock.client });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     await dispatcher.email({
       bcc: ["silent@acme.io"],
       cc: ["cc@acme.io"],
@@ -125,7 +127,7 @@ describe("createPostmarkAdapter", () => {
   test("metadata.tag becomes Postmark Tag; other string entries become Metadata", async () => {
     const mock = makeMockPostmark();
     const adapter = createPostmarkAdapter({ client: mock.client });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     await dispatcher.email({
       from: "s@acme.io",
       metadata: {
@@ -147,7 +149,7 @@ describe("createPostmarkAdapter", () => {
   test("non-string metadata entries are filtered out", async () => {
     const mock = makeMockPostmark();
     const adapter = createPostmarkAdapter({ client: mock.client });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     await dispatcher.email({
       from: "s@acme.io",
       metadata: { count: 5, kept: "yes" },
@@ -164,7 +166,7 @@ describe("createPostmarkAdapter", () => {
       client: mock.client,
       messageStream: "broadcast",
     });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     await dispatcher.email({
       from: "s@acme.io",
       subject: "s",
@@ -179,6 +181,7 @@ describe("createPostmarkAdapter", () => {
     mock.setResponse({ ErrorCode: 406, Message: "Inactive recipient" });
     const adapter = createPostmarkAdapter({ client: mock.client });
     const dispatcher = createDispatcher({
+      synthetic: true,
       email: adapter,
       onError: () => {},
     });
@@ -201,7 +204,7 @@ describe("createPostmarkAdapter", () => {
       MessageID: "pm-ok",
     });
     const adapter = createPostmarkAdapter({ client: mock.client });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     const result = await dispatcher.email({
       from: "s@acme.io",
       subject: "s",
@@ -217,7 +220,7 @@ describe("createPostmarkAdapter", () => {
       client: mock.client,
       mapMetadata: () => ({ Tag: "always", Metadata: { static: "yes" } }),
     });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     await dispatcher.email({
       from: "s@acme.io",
       metadata: { ignored: "value" },

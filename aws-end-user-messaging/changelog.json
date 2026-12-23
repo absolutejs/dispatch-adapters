@@ -5,6 +5,23 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
+						"instruction": "Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt."
+					},
+					"summary": "Require a one-use Dispatch permit for every outbound adapter send.",
+					"symbols": [
+						"createAwsEndUserMessagingAdapter"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.3.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Failures tell Dispatch's health what they mean: AWS SDK exceptions are rethrown as AwsEndUserMessagingError keeping name, $metadata and Reason, with dispatchFailure, so throttling sent as a 400 reads as busy instead of a refusal, a used-up service quota as allowance, and an opted-out recipient never counts against the app.",
 					"symbols": [

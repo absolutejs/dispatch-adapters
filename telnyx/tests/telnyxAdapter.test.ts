@@ -1,3 +1,4 @@
+import "../../tests/offline";
 import { describe, expect, test } from "bun:test";
 import { createDispatcher, type MessagingMessage } from "@absolutejs/dispatch";
 import { createMemoryIdempotentOperationStore } from "@absolutejs/reliability";
@@ -98,7 +99,10 @@ test("uses the current official Telnyx SDK constructor", () => {
 describe("createTelnyxAdapter", () => {
   test("sends SMS through a Messaging Profile and dispatch observability", async () => {
     const mock = mockClient();
-    const dispatcher = createDispatcher({ messaging: adapter(mock.client) });
+    const dispatcher = createDispatcher({
+      synthetic: true,
+      messaging: adapter(mock.client),
+    });
     const result = await dispatcher.messaging(
       text("Pro alert", {
         from: { address: "+12025550199", transport: "sms" },

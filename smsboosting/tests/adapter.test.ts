@@ -1,3 +1,4 @@
+import "../../tests/offline";
 import { expect, test } from "bun:test";
 import {
   createDispatcher,
@@ -47,7 +48,7 @@ test("normal Dispatch send posts JSON over HTTPS and replays the exact ID", asyn
     idempotencyStore:
       createMemoryIdempotentOperationStore<SmsBoostingOutcome>(),
   });
-  const dispatch = createDispatcher({ messaging: adapter });
+  const dispatch = createDispatcher({ synthetic: true, messaging: adapter });
   const keyed = { ...message, idempotencyKey: "abc" };
   const result = await dispatch.messaging(keyed);
   expect(await dispatch.messaging(keyed)).toEqual(result);

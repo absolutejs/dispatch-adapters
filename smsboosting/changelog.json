@@ -5,6 +5,23 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
+						"instruction": "Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt."
+					},
+					"summary": "Require a one-use Dispatch permit for every outbound adapter send.",
+					"symbols": [
+						"createSmsBoostingAdapter"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.3.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "SMSBoosting errors carry `dispatchFailure` from the gateway's documented status codes, so dispatch health tells an auth error, an empty balance and an invalid number apart. HTTP failures and an unreachable gateway are now `SmsBoostingHttpError` (same messages).",
 					"symbols": [

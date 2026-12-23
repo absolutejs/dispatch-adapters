@@ -1,3 +1,5 @@
+import { effectProtection } from "../../tests/offline";
+import "../../tests/offline";
 import { describe, expect, test } from "bun:test";
 import { createDispatcher } from "@absolutejs/dispatch";
 import type { EffectAdapterDriverContext } from "@absolutejs/execution";
@@ -100,7 +102,7 @@ describe("createResendAdapter", () => {
   test("maps EmailMessage fields to Resend params", async () => {
     const mock = makeMockResend();
     const adapter = createResendAdapter({ client: mock.client });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     await dispatcher.email({
       from: "sender@acme.io",
       subject: "Welcome",
@@ -119,7 +121,7 @@ describe("createResendAdapter", () => {
   test("returns Resend message id as DispatchResult.id", async () => {
     const mock = makeMockResend();
     const adapter = createResendAdapter({ client: mock.client });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     const result = await dispatcher.email({
       from: "s@acme.io",
       subject: "s",
@@ -136,7 +138,7 @@ describe("createResendAdapter", () => {
       client: mock.client,
       defaultFrom: "no-reply@acme.io",
     });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     await dispatcher.email({ subject: "s", text: "t", to: "a@b.c" });
     expect(mock.calls[0]!.from).toBe("no-reply@acme.io");
   });
@@ -145,6 +147,7 @@ describe("createResendAdapter", () => {
     const mock = makeMockResend();
     const adapter = createResendAdapter({ client: mock.client });
     const dispatcher = createDispatcher({
+      synthetic: true,
       email: adapter,
       onError: () => {
         // swallow
@@ -170,7 +173,7 @@ describe("createResendAdapter", () => {
   test("array `to` is passed through", async () => {
     const mock = makeMockResend();
     const adapter = createResendAdapter({ client: mock.client });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     await dispatcher.email({
       from: "s@acme.io",
       subject: "s",
@@ -183,7 +186,7 @@ describe("createResendAdapter", () => {
   test("replyTo, cc, bcc, headers pass through", async () => {
     const mock = makeMockResend();
     const adapter = createResendAdapter({ client: mock.client });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     await dispatcher.email({
       bcc: ["silent@acme.io"],
       cc: ["cc@acme.io"],
@@ -203,7 +206,7 @@ describe("createResendAdapter", () => {
   test("string metadata becomes Resend tags by default", async () => {
     const mock = makeMockResend();
     const adapter = createResendAdapter({ client: mock.client });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     await dispatcher.email({
       from: "s@acme.io",
       metadata: { campaign: "welcome-v2", priority: "high" },
@@ -220,7 +223,7 @@ describe("createResendAdapter", () => {
   test("non-string metadata entries are filtered out of tags", async () => {
     const mock = makeMockResend();
     const adapter = createResendAdapter({ client: mock.client });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     await dispatcher.email({
       from: "s@acme.io",
       metadata: { count: 5, tag: "keep", flag: true },
@@ -237,7 +240,7 @@ describe("createResendAdapter", () => {
       client: mock.client,
       tagsFromMetadata: () => [{ name: "always", value: "present" }],
     });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     await dispatcher.email({
       from: "s@acme.io",
       metadata: { foo: "ignored" },
@@ -253,6 +256,7 @@ describe("createResendAdapter", () => {
     mock.setError({ message: "rate limited" });
     const adapter = createResendAdapter({ client: mock.client });
     const dispatcher = createDispatcher({
+      synthetic: true,
       email: adapter,
       onError: () => {
         // swallow
@@ -276,7 +280,7 @@ describe("createResendAdapter", () => {
       },
     };
     const adapter = createResendAdapter({ client });
-    const dispatcher = createDispatcher({ email: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, email: adapter });
     const result = await dispatcher.email({
       from: "s@acme.io",
       subject: "s",
@@ -327,7 +331,7 @@ describe("createResendEffectAdapterDriver", () => {
   test("uses the resolved key and stable effect idempotency key", async () => {
     const mock = makeMockResend();
     const keys: string[] = [];
-    const driver = createResendEffectAdapterDriver((key) => {
+    const driver = createResendEffectAdapterDriver(effectProtection, (key) => {
       keys.push(key);
       return mock.client;
     });
@@ -342,7 +346,9 @@ describe("createResendEffectAdapterDriver", () => {
     );
 
     expect(keys).toEqual(["project-resend-secret"]);
-    expect(mock.options).toEqual([{ idempotencyKey: "tenant-a:effect-a" }]);
+    expect(mock.options).toEqual([
+      { idempotencyKey: expect.stringMatching(/^[a-f0-9]{64}$/) },
+    ]);
     expect(mock.calls[0]!.tags).toContainEqual({
       name: RESEND_EFFECT_ID_TAG,
       value: "effect-a",
@@ -357,7 +363,7 @@ describe("createResendEffectAdapterDriver", () => {
 
   test("rejects invalid input before constructing a provider client", async () => {
     let clients = 0;
-    const driver = createResendEffectAdapterDriver(() => {
+    const driver = createResendEffectAdapterDriver(effectProtection, () => {
       clients += 1;
       throw new Error("provider client should not be created");
     });

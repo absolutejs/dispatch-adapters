@@ -1,3 +1,4 @@
+import "../../tests/offline";
 import { describe, expect, test } from "bun:test";
 import { Vonage } from "@vonage/server-sdk";
 import { createDispatcher, type MessagingMessage } from "@absolutejs/dispatch";
@@ -179,6 +180,7 @@ describe("createVonageAdapter", () => {
   test("runs through Dispatch with normalized delivery results", async () => {
     const mock = mockClient();
     const dispatch = createDispatcher({
+      synthetic: true,
       messaging: createVonageAdapter({
         apiKey: "api-key",
         client: mock.client,

@@ -1,5 +1,9 @@
 # @absolutejs/dispatch-vonage
 
+## Breaking migration
+
+Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. See [Dispatch protection](https://github.com/absolutejs/dispatch#breaking-migration-to-011). Standalone send examples below illustrate payloads only. In production use a single shared copy of Dispatch and a host-approved route with protected results.
+
 Production Vonage Messages API adapter for `@absolutejs/dispatch`. It supports
 SMS, MMS, RCS, WhatsApp, Viber, and Facebook Messenger; ordered provider-native
 failover; signed durable webhooks; consent ingestion; tenant routing; readiness;
@@ -43,7 +47,7 @@ const messaging = createVonageAdapter({
   webhookUrl: "https://app.example.com/webhooks/vonage/messages",
 });
 
-const dispatch = createDispatcher({ messaging });
+const dispatch = createDispatcher({ protection, messaging });
 await dispatch.messaging({
   content: {
     actions: [{ kind: "reply", label: "Acknowledge", payload: "ack:42" }],

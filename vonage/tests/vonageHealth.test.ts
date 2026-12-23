@@ -1,3 +1,4 @@
+import "../../tests/offline";
 import { describe, expect, test } from "bun:test";
 import { createVonageReadinessHealthCheck } from "../src/health";
 import { createVonageAdapter, type VonageClientLike } from "../src/index";

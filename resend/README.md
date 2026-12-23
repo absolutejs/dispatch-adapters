@@ -1,5 +1,9 @@
 # @absolutejs/dispatch-resend
 
+## Breaking migration
+
+Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. Pass protection as the first argument to createResendEffectAdapterDriver and preserve the Execution effect identity. See [Dispatch protection](https://github.com/absolutejs/dispatch#breaking-migration-to-011). Standalone send examples below illustrate payloads only. In production use a single shared copy of Dispatch and a host-approved route with protected results.
+
 Resend-backed `EmailAdapter` for
 [@absolutejs/dispatch](https://github.com/absolutejs/dispatch).
 
@@ -21,6 +25,7 @@ import { createResendAdapter } from "@absolutejs/dispatch-resend";
 const resend = new Resend(process.env.RESEND_KEY!);
 
 const dispatcher = createDispatcher({
+  protection,
   email: createResendAdapter({
     client: resend,
     defaultFrom: "no-reply@acme.io",
@@ -89,15 +94,15 @@ means: an error Resend answers with is thrown as a `ResendApiError` (which
 extends `ResendEffectInputError`) carrying Resend's error name as `code`, the
 HTTP `status` and `dispatchFailure`. The effect query driver throws the same.
 
-| Resend error | `dispatchFailure` |
-| --- | --- |
-| `missing_api_key`, `invalid_api_key`, `restricted_api_key` | `credentials` (fails at once) |
-| `invalid_from_address` | `sender` (fails at once) |
-| `daily_quota_exceeded`, `monthly_quota_exceeded` | `allowance` (fails at once) |
-| `rate_limit_exceeded` | `busy` |
-| `concurrent_idempotent_requests` | `person` (the same send is in flight; never counts) |
-| `application_error`, `internal_server_error` | `down` |
-| `security_error` | `refused` |
+| Resend error                                               | `dispatchFailure`                                   |
+| ---------------------------------------------------------- | --------------------------------------------------- |
+| `missing_api_key`, `invalid_api_key`, `restricted_api_key` | `credentials` (fails at once)                       |
+| `invalid_from_address`                                     | `sender` (fails at once)                            |
+| `daily_quota_exceeded`, `monthly_quota_exceeded`           | `allowance` (fails at once)                         |
+| `rate_limit_exceeded`                                      | `busy`                                              |
+| `concurrent_idempotent_requests`                           | `person` (the same send is in flight; never counts) |
+| `application_error`, `internal_server_error`               | `down`                                              |
+| `security_error`                                           | `refused`                                           |
 
 Other errors, validation errors among them, are left to the status and text,
 which already tell one person's invalid address from the app's own mistake. A

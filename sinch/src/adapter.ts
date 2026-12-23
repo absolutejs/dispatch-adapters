@@ -1,3 +1,4 @@
+import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import type { SinchClient } from "@sinch/sdk-core";
 import type {
   MessagingAction,
@@ -442,6 +443,7 @@ export const createSinchAdapter = (
       : { capabilities: options.capabilities }),
     name: "sinch",
     send: async (message) => {
+      consumeDispatchPermit(message, "sinch");
       if (message.sendAt !== undefined) {
         throw new SinchConfigurationError(
           "Sinch Conversation does not provide portable native scheduling; enqueue the dispatch operation",

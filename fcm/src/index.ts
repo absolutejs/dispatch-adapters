@@ -1,3 +1,4 @@
+import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import type { PushAdapter, PushMessage } from "@absolutejs/dispatch";
 import { GoogleAuth } from "google-auth-library";
 
@@ -195,6 +196,7 @@ export const createFcmAdapter = (
   return {
     name: "fcm",
     send: async (message) => {
+      consumeDispatchPermit(message, "fcm");
       const accessToken = await accessTokenFor(auth);
       const notification =
         message.title === undefined
@@ -247,6 +249,7 @@ export const createFcmAdapter = (
           "content-type": "application/json; charset=utf-8",
         },
         method: "POST",
+        redirect: "error",
       });
       if (!response.ok) throw await responseError(response);
       const result = (await response.json()) as { name?: string };

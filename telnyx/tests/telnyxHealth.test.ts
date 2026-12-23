@@ -1,3 +1,4 @@
+import "../../tests/offline";
 import { describe, expect, test } from "bun:test";
 import { Telnyx } from "telnyx";
 import { createTelnyxReadinessHealthCheck } from "../src/health";

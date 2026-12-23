@@ -1,3 +1,4 @@
+import "../../tests/offline";
 import { describe, expect, test } from "bun:test";
 import { createDispatcher, type MessagingMessage } from "@absolutejs/dispatch";
 import { Twilio } from "twilio";
@@ -92,6 +93,7 @@ describe("createTwilioAdapter", () => {
   test("always sends through the configured Messaging Service and callback", async () => {
     const mock = makeMockTwilio();
     const dispatcher = createDispatcher({
+      synthetic: true,
       messaging: createAdapter(mock.client),
     });
     const result = await dispatcher.messaging(textMessage("Pro alert"));
@@ -113,6 +115,7 @@ describe("createTwilioAdapter", () => {
   test("pins a per-message sender while retaining Messaging Service policy", async () => {
     const mock = makeMockTwilio();
     const dispatcher = createDispatcher({
+      synthetic: true,
       messaging: createAdapter(mock.client),
     });
     await dispatcher.messaging(
@@ -382,6 +385,7 @@ describe("createTwilioAdapter", () => {
     const mock = makeMockTwilio();
     mock.failWith(new Error("rate limited"));
     const dispatcher = createDispatcher({
+      synthetic: true,
       onError: () => {},
       messaging: createAdapter(mock.client),
     });

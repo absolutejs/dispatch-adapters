@@ -1,3 +1,8 @@
+import {
+  createDispatcher,
+  type DispatchProtection,
+} from "@absolutejs/dispatch";
+import { consumeDispatchPermit } from "@absolutejs/dispatch";
 /**
  * @absolutejs/dispatch-resend — Resend-backed `EmailAdapter` for
  * `@absolutejs/dispatch`.
@@ -248,6 +253,7 @@ export const createResendAdapter = (
   return {
     name: "resend",
     send: async (message: EmailMessage) => {
+      consumeDispatchPermit(message, "resend");
       const from = message.from ?? options.defaultFrom;
       if (from === undefined || from.length === 0) {
         throw new Error(
@@ -428,6 +434,7 @@ const effectApiKey = (context: EffectAdapterDriverContext) => {
 };
 
 export const createResendEffectAdapterDriver = (
+  protection: DispatchProtection,
   clientForKey: (value: string) => ResendClientLike,
 ): EffectAdapterDriver<EmailMessage, DispatchResult> => ({
   adapterId: RESEND_EFFECT_ADAPTER_ID,
@@ -446,11 +453,17 @@ export const createResendEffectAdapterDriver = (
       );
     validateEffectMessage(message);
 
-    return createResendAdapter({
-      client: clientForKey(effectApiKey(context)),
-    }).send({
+    return createDispatcher({
+      protection,
+      email: createResendAdapter({
+        client: clientForKey(effectApiKey(context)),
+      }),
+    }).email({
       ...message,
-      idempotencyKey: context.idempotencyKey,
+      idempotencyKey:
+        protection.cutover +
+        ":" +
+        JSON.stringify([context.effectId, context.idempotencyKey]),
       metadata: {
         ...message.metadata,
         [RESEND_EFFECT_ID_TAG]: validateEffectId(context.effectId),

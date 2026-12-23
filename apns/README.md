@@ -1,5 +1,9 @@
 # @absolutejs/dispatch-apns
 
+## Breaking migration
+
+Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. See [Dispatch protection](https://github.com/absolutejs/dispatch#breaking-migration-to-011). Standalone send examples below illustrate payloads only. In production use a single shared copy of Dispatch and a host-approved route with protected results.
+
 Apple Push Notification service HTTP/2 `PushAdapter` for
 `@absolutejs/dispatch`. It signs ES256 provider JWTs, reuses them for fifty
 minutes, maintains pooled HTTP/2 sessions, and never exposes the `.p8` key to
@@ -16,7 +20,7 @@ const apns = createApnsAdapter({
   teamId: process.env.APNS_TEAM_ID!,
 });
 
-const dispatcher = createDispatcher({ push: apns });
+const dispatcher = createDispatcher({ protection, push: apns });
 ```
 
 Call `apns.dispose()` during shutdown to drain its HTTP/2 sessions. Use

@@ -1,3 +1,4 @@
+import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import type { MessagingAdapter, MessagingContent } from "@absolutejs/dispatch";
 export { verifyWhatsAppChallenge, decodeWhatsAppWebhook } from "./webhook";
 
@@ -126,6 +127,7 @@ export function createWhatsAppCloudAdapter(
   return {
     name: provider,
     async send(message) {
+      consumeDispatchPermit(message, "whatsapp-cloud");
       if (
         message.to.transport !== "whatsapp" ||
         (message.from &&

@@ -1,5 +1,9 @@
 # @absolutejs/dispatch-sinch
 
+## Breaking migration
+
+Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. See [Dispatch protection](https://github.com/absolutejs/dispatch#breaking-migration-to-011). Standalone send examples below illustrate payloads only. In production use a single shared copy of Dispatch and a host-approved route with protected results.
+
 Production Sinch Conversation API messaging for `@absolutejs/dispatch`.
 
 ## Install
@@ -55,7 +59,7 @@ const messaging = createSinchAdapter({
   projectId: process.env.SINCH_PROJECT_ID!,
 });
 
-const dispatch = createDispatcher({ messaging });
+const dispatch = createDispatcher({ protection, messaging });
 await dispatch.messaging({
   content: { kind: "text", text: "Production latency is elevated." },
   fallbacks: [{ transport: "sms" }],

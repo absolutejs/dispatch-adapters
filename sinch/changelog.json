@@ -5,6 +5,23 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
+						"instruction": "Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt."
+					},
+					"summary": "Require a one-use Dispatch permit for every outbound adapter send.",
+					"symbols": [
+						"createSinchAdapter"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.5.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Add `@absolutejs/dispatch-sinch/health` with `createSinchReadinessHealthCheck`, which asks Sinch (cached) whether the app's channels are active and its webhook registered, signed and subscribed, since without them receipts and opt-outs stop with no error. SDK request errors are rethrown as `SinchApiError` with `dispatchFailure`, so dispatch health tells refused credentials, rate limits, outages and bad recipients apart; idempotency decisions are never counted.",
 					"symbols": [

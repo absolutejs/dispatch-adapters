@@ -1,3 +1,4 @@
+import "../../tests/offline";
 import { describe, expect, test } from "bun:test";
 import { createSinchAdapter, SinchApiError } from "../src/index";
 import { createSinchReadinessHealthCheck } from "../src/health";

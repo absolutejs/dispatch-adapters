@@ -1,3 +1,4 @@
+import "../../tests/offline";
 import { describe, expect, test } from "bun:test";
 import { SinchClient } from "@sinch/sdk-core";
 import { createDispatcher } from "@absolutejs/dispatch";
@@ -207,7 +208,7 @@ describe("createSinchAdapter", () => {
       projectId: PROJECT_ID,
     });
     await expect(
-      createDispatcher({ messaging }).messaging({
+      createDispatcher({ synthetic: true, messaging }).messaging({
         content: { kind: "text", text: "Alert" },
         to: { address: "+12025550100", transport: "sms" },
       }),

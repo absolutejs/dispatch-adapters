@@ -304,3 +304,25 @@ export const createPostgresPushFanoutClaimStore = (
       store.markIndeterminate(operationId(scope(key)), token, reason),
   };
 };
+
+/** Offline inventory only. Retain the original table intact, including unknown historical formats. */
+export async function inventoryLegacyDispatch(
+  runner: TransactionRunner,
+  after = "",
+  limit = 100,
+) {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000)
+    throw Error("Invalid inventory limit");
+  return runner.transaction(async (sql) =>
+    (
+      await sql.query(
+        "SELECT operation_id,state FROM absolute_idempotent_operations WHERE operation_id > $1 AND left(operation_id,10) = $2 ORDER BY operation_id LIMIT $3",
+        [after, '["dispatch', limit],
+      )
+    ).rows.map((row) => ({
+      operationId: String(row.operation_id),
+      state: String(row.state),
+      disposition: "quarantined" as const,
+    })),
+  );
+}

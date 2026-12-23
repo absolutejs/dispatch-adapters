@@ -1,3 +1,4 @@
+import "../../tests/offline";
 import { expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
 import {

@@ -5,6 +5,25 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
+						"instruction": "Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. Pass protection as the first argument to createResendEffectAdapterDriver and preserve the Execution effect identity."
+					},
+					"summary": "Require a one-use Dispatch permit for every outbound adapter send.",
+					"symbols": [
+						"createResendAdapter",
+						"createResendEffectAdapterDriver",
+						"manifest"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.9.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Failures tell Dispatch's health what they mean: an error Resend answers with is a ResendApiError (extending ResendEffectInputError) keeping Resend's error name, status and dispatchFailure, so an outage reads as down, a used-up quota as allowance, a refused key as credentials and an unverified sender as sender, instead of a message without a status. The effect query driver throws the same.",
 					"symbols": [

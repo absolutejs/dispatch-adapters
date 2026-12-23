@@ -1,3 +1,4 @@
+import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import type {
   MessagingAdapter,
   MessagingContent,
@@ -93,7 +94,11 @@ const infobipFailure = (status: number, body: unknown): InfobipFailure => {
   if (status === 429) return "busy";
   if (status >= 500) return "down";
   const said = text(body);
-  if (/NOT[_ ]ENOUGH[_ ]CREDITS?|insufficient (?:funds|balance|credits?)/iu.test(said))
+  if (
+    /NOT[_ ]ENOUGH[_ ]CREDITS?|insufficient (?:funds|balance|credits?)/iu.test(
+      said,
+    )
+  )
     return "allowance";
   if (
     /\bsender\b[^.]*\b(?:invalid|not allowed|not registered|unknown)\b/iu.test(
@@ -319,11 +324,13 @@ export const createInfobipAdapter = (
           "content-type": "application/json",
         },
         method: "POST",
+        redirect: "error",
       }),
     );
   return {
     name: "infobip",
     send: async (message): Promise<MessagingDispatchResult> => {
+      consumeDispatchPermit(message, "infobip");
       const payload = { messages: [makeMessage(options, message)] };
       if (options.validateBeforeSend)
         await post("/resource-management/1/messages/validate", payload);

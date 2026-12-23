@@ -1,3 +1,4 @@
+import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import { recordTwilioProblem, recordTwilioSuccess } from "./healthLog";
 import type {
   MessagingAdapter,
@@ -345,6 +346,7 @@ export const createTwilioAdapter = (
       error !== null &&
       confirmedDeclines.has(error),
     send: async (message) => {
+      consumeDispatchPermit(message, "twilio");
       assertMessage(message, options);
       const tenant =
         message.tenant === undefined

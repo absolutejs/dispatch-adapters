@@ -1,5 +1,9 @@
 # @absolutejs/dispatch-postmark
 
+## Breaking migration
+
+Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. See [Dispatch protection](https://github.com/absolutejs/dispatch#breaking-migration-to-011). Standalone send examples below illustrate payloads only. In production use a single shared copy of Dispatch and a host-approved route with protected results.
+
 Postmark-backed `EmailAdapter` for
 [@absolutejs/dispatch](https://github.com/absolutejs/dispatch).
 
@@ -21,6 +25,7 @@ import { createPostmarkAdapter } from "@absolutejs/dispatch-postmark";
 const postmark = new ServerClient(process.env.POSTMARK_SERVER_TOKEN!);
 
 const dispatcher = createDispatcher({
+  protection,
   email: createPostmarkAdapter({
     client: postmark,
     defaultFrom: "no-reply@acme.io",
@@ -98,13 +103,13 @@ means: every failure is thrown as a `PostmarkSendError` carrying Postmark's
 `code`, the HTTP `status` and `dispatchFailure`, whether Postmark's client threw
 it or the response held a non-zero `ErrorCode`.
 
-| ErrorCode | Meaning | `dispatchFailure` |
-| --- | --- | --- |
-| 10 | bad or missing server token | `credentials` (fails at once) |
-| 300, 406 | invalid request, inactive recipient | `person` (never counts) |
-| 400, 401, 412 | sender signature missing, unconfirmed, or account pending approval | `sender` (fails at once) |
-| 405 | not allowed to send (credits or account held) | `allowance` (fails at once) |
-| 429 | rate limited | `busy` |
+| ErrorCode     | Meaning                                                            | `dispatchFailure`             |
+| ------------- | ------------------------------------------------------------------ | ----------------------------- |
+| 10            | bad or missing server token                                        | `credentials` (fails at once) |
+| 300, 406      | invalid request, inactive recipient                                | `person` (never counts)       |
+| 400, 401, 412 | sender signature missing, unconfirmed, or account pending approval | `sender` (fails at once)      |
+| 405           | not allowed to send (credits or account held)                      | `allowance` (fails at once)   |
+| 429           | rate limited                                                       | `busy`                        |
 
 Other codes are left to the status. A network failure is passed through as it
 is, so it still reads as Postmark being unreachable. Needs

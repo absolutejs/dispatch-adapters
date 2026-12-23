@@ -5,6 +5,25 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
+						"instruction": "Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix."
+					},
+					"summary": "Inventory legacy fanout operations without admitting old keys.",
+					"symbols": [
+						"createPostgresPushFanoutClaimStore",
+						"inventoryLegacyDispatch",
+						"manifest"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.4.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Documents its health: Dispatch's own checks already watch the subscription store (dispatch_push_devices) and the fan-out claim store (dispatch_receipts), so the package needs none of its own."
 				}

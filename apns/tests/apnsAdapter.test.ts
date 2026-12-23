@@ -1,3 +1,4 @@
+import "../../tests/offline";
 import { generateKeyPairSync } from "node:crypto";
 import { createDispatcher } from "@absolutejs/dispatch";
 import { describe, expect, test } from "bun:test";
@@ -32,7 +33,7 @@ describe("APNs push adapter", () => {
         },
       },
     });
-    const dispatcher = createDispatcher({ push: adapter });
+    const dispatcher = createDispatcher({ synthetic: true, push: adapter });
     const result = await dispatcher.push({
       actions: [
         { id: "open", label: "Open", deepLink: "absolute://deployments/1" },

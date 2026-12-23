@@ -1,5 +1,9 @@
 # @absolutejs/dispatch-fcm
 
+## Breaking migration
+
+Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. See [Dispatch protection](https://github.com/absolutejs/dispatch#breaking-migration-to-011). Standalone send examples below illustrate payloads only. In production use a single shared copy of Dispatch and a host-approved route with protected results.
+
 Firebase Cloud Messaging HTTP v1 `PushAdapter` for `@absolutejs/dispatch`.
 It uses `google-auth-library` Application Default Credentials by default, so
 access tokens remain short-lived and service-account keys do not enter message
@@ -10,6 +14,7 @@ import { createDispatcher } from "@absolutejs/dispatch";
 import { createFcmAdapter } from "@absolutejs/dispatch-fcm";
 
 const dispatcher = createDispatcher({
+  protection,
   push: createFcmAdapter({ projectId: process.env.FCM_PROJECT_ID! }),
 });
 ```

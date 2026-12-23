@@ -1,3 +1,4 @@
+import "../../tests/offline";
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
   clearTwilioHealthLog,
