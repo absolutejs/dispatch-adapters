@@ -172,6 +172,40 @@ test.skipIf(!process.env.DISPATCH_TEST_DATABASE_URL)(
         "INSERT INTO absolute_push_subscriptions(tenant,id,user_id,device_id,platform,token,credential_key,topics,enabled,created_at_ms,updated_at_ms,last_seen_at_ms) VALUES('native','legacy','test','phone','fcm','old','old','{}',true,1,1,1)",
       );
       await db.unsafe(pg.PUSH_SUBSCRIPTION_POSTGRES_SCHEMA).simple();
+      const web = {
+        tenant,
+        userId: "alice",
+        deviceId: "web",
+        id: "browser",
+        platform: "webpush",
+        route: "webpush:key",
+        subscription: {
+          endpoint: "https://push.invalid/a",
+          keys: { auth: "abc", p256dh: "def" },
+        },
+        enabled: true,
+        topics: [],
+        lastSeenAt: 2,
+        createdAt: 1,
+        updatedAt: 2,
+      };
+      const one = await store.upsert(web);
+      await assert.rejects(
+        store.upsert({ ...web, userId: "bob", deviceId: "fresh" }),
+      );
+      const race = await Promise.allSettled(
+        [1, 2].map(() => store.upsert(web, one.revision)),
+      );
+      assert.equal(race.filter((r) => r.status === "fulfilled").length, 1);
+      await assert.rejects(
+        store.remove({ ...web, expectedRevision: one.revision }),
+      );
+      await store.remove({
+        ...web,
+        expectedRevision: race.find((r) => r.status === "fulfilled").value
+          .revision,
+      });
+      await assert.rejects(store.upsert(web));
       const old = (await store.list(target))[0];
       assert(!old.revision && !old.route);
       await assert.rejects(
@@ -182,8 +216,9 @@ test.skipIf(!process.env.DISPATCH_TEST_DATABASE_URL)(
       assert.equal((await import("node:https")).request, fakeRequest);
       assert.equal((await import("node:http2")).connect, fakeConnect);
       const { createApnsAdapter } = await import("../apns/dist/index.js");
-      const { createFcmAdapter, validateFcmMessage } =
-        await import("../fcm/dist/index.js");
+      const { createFcmAdapter, validateFcmMessage } = await import(
+        "../fcm/dist/index.js"
+      );
       assert.throws(() =>
         createFcmAdapter({ projectId: "project", fetch: fakeRequest }),
       );
@@ -254,9 +289,20 @@ test.skipIf(!process.env.DISPATCH_TEST_DATABASE_URL)(
           ...(platform === "fcm" ? ["large", "race", "topic"] : []),
         ]) {
           sequence++;
-          const s = await lifecycle.register(input);
+          const s = await lifecycle.register({
+            ...input,
+            deviceId: "phone" + sequence,
+            token: "abcd" + sequence.toString(16).padStart(2, "0"),
+          });
           assert.deepEqual(s.topics, ["quoted", "typed,topic"]);
-          replace = () => lifecycle.register({ ...input, token: "ffff" });
+          replace = () =>
+            lifecycle.register({
+              ...input,
+              deviceId: s.deviceId,
+              id: s.id,
+              expectedRevision: s.revision,
+              token: "ffff" + sequence.toString(16).padStart(2, "0"),
+            });
           const before = count;
           fail = mode === "resume" || mode === "replace";
           const replaceAfter = mode === "replace";

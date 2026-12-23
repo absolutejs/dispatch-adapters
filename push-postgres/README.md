@@ -33,3 +33,7 @@ Registration is atomic across a stable `(tenant, platform, deviceId)` identity
 and provider credential (native token or Web Push endpoint). Credential rotation
 retains the subscription identity and removes superseded records inside the same
 fenced transaction.
+
+### 0.6 offline migration
+
+Stop older writers, back up and apply PUSH_SUBSCRIPTION_POSTGRES_SCHEMA before accepting registrations. This seeds permanent credential fingerprints including legacy rows. Inventory missing registration_revision or native_route and duplicate device IDs per tenant. Require operator review and delete only the exact inventoried rows offline after verified unsubscribe. Keep absolute_push_history. Re-enroll with new credentials and server-selected routes. Updates require the existing id, device, user and expected revision. Removal requires owner and revision. Use retire with captured evidence for provider invalidation.

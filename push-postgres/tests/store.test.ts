@@ -77,6 +77,7 @@ describe("push PostgreSQL stores", () => {
       enabled: true,
       id: "subscription-1",
       lastSeenAt: 3,
+      route: "webpush:key",
       platform: "webpush" as const,
       subscription: {
         endpoint: "https://push.example/subscription-1",
@@ -96,6 +97,8 @@ describe("push PostgreSQL stores", () => {
               return {
                 rows: [
                   {
+                    native_route: subscription.route,
+                    registration_revision: "rev",
                     created_at_ms: 1,
                     device_id: subscription.deviceId,
                     enabled: true,
@@ -115,8 +118,13 @@ describe("push PostgreSQL stores", () => {
         }),
     });
 
-    expect(await store.upsert(subscription)).toEqual(subscription);
-    const insert = calls.find((call) => call.text.includes("INSERT INTO"));
+    expect(await store.upsert(subscription)).toEqual({
+      ...subscription,
+      revision: "rev",
+    });
+    const insert = calls.find((call) =>
+      call.text.includes("INSERT INTO absolute_push_subscriptions"),
+    );
     expect(insert?.text).toContain("web_push_subscription");
     expect(insert?.text).toContain("credential_key");
     expect(insert?.values).toContain(null);

@@ -1,3 +1,7 @@
+const conflict = () =>
+  Object.assign(Error("Installation conflict"), {
+    name: "PushInstallationOwnershipError",
+  });
 import type {
   PushFanoutClaimStore,
   PushSubscription,
@@ -75,6 +79,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS absolute_push_subscriptions_device_identity_id
 ALTER TABLE absolute_push_subscriptions ADD COLUMN IF NOT EXISTS registration_revision text;
 ALTER TABLE absolute_push_subscriptions ADD COLUMN IF NOT EXISTS native_route text;
 ALTER TABLE absolute_push_subscriptions ADD COLUMN IF NOT EXISTS retirement_key text;
+CREATE TABLE IF NOT EXISTS absolute_push_history(tenant text,platform text,credential bytea,PRIMARY KEY(tenant,platform,credential));
+INSERT INTO absolute_push_history SELECT tenant,platform,sha256(convert_to(credential_key,'UTF8')) FROM absolute_push_subscriptions ON CONFLICT DO NOTHING;
 CREATE INDEX IF NOT EXISTS absolute_push_subscriptions_user_idx
   ON absolute_push_subscriptions (tenant, user_id) WHERE enabled;
 CREATE INDEX IF NOT EXISTS absolute_push_subscriptions_device_idx
@@ -168,17 +174,8 @@ export const createPostgresPushSubscriptionStore = (
       );
       return r.rows.length ? "retired" : "superseded";
     }),
-  disable: async ({ id, reason, tenant }) => {
-    await runner.transaction(async (client) => {
-      const result = await client.query(
-        "UPDATE absolute_push_subscriptions SET enabled = false, invalid_reason = $3, updated_at_ms = $4 WHERE tenant = $1 AND id = $2 AND platform = 'webpush' RETURNING id",
-        [tenant, id, reason, Date.now()],
-      );
-      if (!result.rows.length)
-        throw Error(
-          "Missing Web Push row or conditional native retirement required",
-        );
-    });
+  disable: async () => {
+    throw Error("Conditional retirement required");
   },
   list: (query: PushSubscriptionQuery) =>
     runner.transaction(async (client) => {
@@ -204,26 +201,24 @@ export const createPostgresPushSubscriptionStore = (
       );
       return found.rows.map(fromRow);
     }),
-  remove: async ({ id, tenant }) => {
-    await runner.transaction(async (client) => {
-      await client.query(
-        "DELETE FROM absolute_push_subscriptions WHERE tenant = $1 AND id = $2",
-        [tenant, id],
-      );
-    });
-  },
-  upsert: (subscription) =>
+  remove: async ({ tenant, id, userId, expectedRevision }) =>
     runner.transaction(async (client) => {
-      subscription = structuredClone(subscription);
-      if (
-        subscription.platform !== "webpush" &&
-        !subscription.route?.startsWith(subscription.platform + ":")
-      )
-        throw Error("Verified native route required");
+      if (!expectedRevision || !userId) throw conflict();
+      const removed = await client.query(
+        "DELETE FROM absolute_push_subscriptions WHERE tenant=$1 AND id=$2 AND user_id=$3 AND registration_revision=$4 RETURNING id",
+        [tenant, id, userId, expectedRevision],
+      );
+      if (!removed.rows.length) throw conflict();
+    }),
+  upsert: (value, expected) => {
+    const subscription = structuredClone(value);
+    return runner.transaction(async (client) => {
+      if (!subscription.route?.startsWith(subscription.platform + ":"))
+        throw conflict();
       const revision = crypto.randomUUID();
       const credential = credentialColumns(subscription);
       const lockKeys = [
-        `${subscription.tenant}:device:${subscription.platform}:${subscription.deviceId}`,
+        `${subscription.tenant}:device:${subscription.deviceId}`,
         `${subscription.tenant}:credential:${subscription.platform}:${credential.credentialKey}`,
       ].sort();
       await client.query(
@@ -234,7 +229,7 @@ export const createPostgresPushSubscriptionStore = (
         `SELECT registration_revision,native_route,tenant, id, user_id, device_id, platform, token, web_push_subscription, credential_key, topics, locale,
            enabled, created_at_ms, updated_at_ms, last_seen_at_ms
          FROM absolute_push_subscriptions
-         WHERE tenant = $1 AND platform = $2 AND (device_id = $3 OR credential_key = $4)
+         WHERE tenant = $1 AND (device_id = $3 OR (platform = $2 AND credential_key = $4))
          ORDER BY (device_id = $3) DESC, created_at_ms ASC FOR UPDATE`,
         [
           subscription.tenant,
@@ -244,15 +239,31 @@ export const createPostgresPushSubscriptionStore = (
         ],
       );
       const retained = existing.rows[0];
+      if (
+        existing.rows.length > 1 ||
+        (retained
+          ? !expected ||
+            expected !== retained.registration_revision ||
+            retained.id !== subscription.id ||
+            retained.user_id !== subscription.userId ||
+            retained.device_id !== subscription.deviceId ||
+            retained.platform !== subscription.platform ||
+            retained.native_route !== subscription.route
+          : expected !== undefined)
+      )
+        throw conflict();
+      if (retained?.credential_key !== credential.credentialKey) {
+        const inserted = await client.query(
+          "INSERT INTO absolute_push_history VALUES ($1,$2,sha256(convert_to($3::text,'UTF8'))) ON CONFLICT DO NOTHING RETURNING tenant",
+          [
+            subscription.tenant,
+            subscription.platform,
+            credential.credentialKey,
+          ],
+        );
+        if (!inserted.rows.length) throw conflict();
+      } else if (!retained.enabled) throw conflict();
       if (retained) {
-        const duplicateIds = existing.rows
-          .slice(1)
-          .map((row) => String(row.id));
-        if (duplicateIds.length)
-          await client.query(
-            "DELETE FROM absolute_push_subscriptions WHERE tenant = $1 AND id IN (SELECT jsonb_array_elements_text($2::text::jsonb))",
-            [subscription.tenant, JSON.stringify(duplicateIds)],
-          );
         const updated = await client.query(
           `UPDATE absolute_push_subscriptions SET
              user_id = $3, device_id = $4, platform = $5, token = $6,
@@ -312,7 +323,8 @@ export const createPostgresPushSubscriptionStore = (
       if (!row)
         throw new Error("[dispatch-push-postgres] upsert returned no row");
       return fromRow(row);
-    }),
+    });
+  },
 });
 
 export const createPostgresPushFanoutClaimStore = (
