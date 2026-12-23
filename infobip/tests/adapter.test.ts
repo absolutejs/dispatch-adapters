@@ -105,6 +105,7 @@ describe("Infobip adapter", () => {
       occurredAt: 1,
     });
     const handler = createInfobipWebhookHandler({
+      synthetic: true as const,
       inbox,
       verify: (headers) => headers.get("authorization") === "Basic trusted",
     });
@@ -133,6 +134,7 @@ describe("Infobip adapter", () => {
     expect(accepted.status).toBe(202);
     const events: unknown[] = [];
     const drained = await drainInfobipWebhookInbox({
+      synthetic: true as const,
       inbox,
       onEvent: (event) => {
         events.push(event);
@@ -144,7 +146,11 @@ describe("Infobip adapter", () => {
 
   test("normalizes inbound messages separately from receipts", async () => {
     const inbox = createMemoryWebhookInboxStore<string>();
-    const handler = createInfobipWebhookHandler({ inbox, verify: () => true });
+    const handler = createInfobipWebhookHandler({
+      synthetic: true as const,
+      inbox,
+      verify: () => true,
+    });
     await handler(
       new Request("https://site.test/webhook", {
         body: JSON.stringify({
@@ -160,6 +166,7 @@ describe("Infobip adapter", () => {
     );
     const events: unknown[] = [];
     await drainInfobipWebhookInbox({
+      synthetic: true as const,
       inbox,
       onEvent: (event) => {
         events.push(event);

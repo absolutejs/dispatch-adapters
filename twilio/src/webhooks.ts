@@ -1,3 +1,10 @@
+import {
+  dispatchInbox,
+  type DispatchIntake,
+  type DispatchInbox,
+  readDispatchBody,
+  assertDispatchBody,
+} from "@absolutejs/dispatch";
 import { recordTwilioCall as recordCall } from "./healthLog";
 import twilio from "twilio";
 import type {
@@ -5,6 +12,7 @@ import type {
   MessagingConsentScope,
 } from "@absolutejs/compliance";
 import {
+  classifyTwilioStatusTransition,
   TWILIO_MESSAGE_STATUSES,
   type TwilioConsentEvent,
   type TwilioInboundEvent,
@@ -27,7 +35,10 @@ export type CreateTwilioWebhookHandlerOptions = {
     | undefined;
   /** Exact public HTTPS callback URL configured in Twilio. */
   publicUrl: string;
-  store: TwilioLifecycleStore;
+  managed?: DispatchInbox;
+  synthetic?: true;
+  inline?: boolean;
+  store?: TwilioLifecycleStore;
   /** Persist signed START/STOP events into the provider-neutral consent ledger. */
   consent?: {
     ledger: MessagingConsentLedger;
@@ -245,13 +256,18 @@ const readForm = async (request: Request, maxBodyBytes: number) => {
   if (Number.isFinite(declaredLength) && declaredLength > maxBodyBytes) {
     throw new TwilioWebhookError("Twilio webhook body is too large", 413);
   }
-  const body = await request.text();
+  const body = await readDispatchBody(request, maxBodyBytes).catch(() => {
+    throw new TwilioWebhookError("Invalid or oversized form", 413);
+  });
   if (new TextEncoder().encode(body).byteLength > maxBodyBytes) {
     throw new TwilioWebhookError("Twilio webhook body is too large", 413);
   }
   const search = new URLSearchParams(body);
   const params: Record<string, string> = {};
-  for (const [key, value] of search) params[key] = value;
+  for (const [key, value] of search) {
+    if (key in params) throw new TwilioWebhookError("Repeated field", 400);
+    params[key] = value;
+  }
   return params;
 };
 
@@ -259,7 +275,7 @@ const readForm = async (request: Request, maxBodyBytes: number) => {
 const recordHandled = <Result>(key: string, run: () => Promise<Result>) =>
   recordCall("handlers", key, run);
 
-export const deliverTwilioWebhookEvent = (
+const deliverTwilioWebhookEvent = (
   event: TwilioWebhookEvent,
   options: TwilioWebhookConsumerOptions,
 ) =>
@@ -270,10 +286,17 @@ export const deliverTwilioWebhookEvent = (
 const deliverUnwatched = async (
   event: TwilioWebhookEvent,
   options: TwilioWebhookConsumerOptions,
+  check?: () => Promise<void>,
+  tenant?: string,
 ) => {
   if (event.kind === "consent" && event.optOutType !== "HELP") {
     const scopes = await options.consent?.resolveScopes(event);
+    if (check && (!scopes || !scopes.length))
+      throw Error("Missing consent scope");
     for (const scope of scopes ?? []) {
+      if (check && scope.tenant !== tenant)
+        throw Error("Consent tenant mismatch");
+      await check?.();
       const evidence = {
         at: event.occurredAt,
         idempotencyKey: `twilio:${event.eventId}:${fingerprintTwilioPayload(scope)}`,
@@ -288,6 +311,7 @@ const deliverUnwatched = async (
       }
     }
   }
+  await check?.();
   await options.onEvent(event);
 };
 
@@ -295,19 +319,32 @@ const deliverUnwatched = async (
 export const drainTwilioWebhookInbox = async (
   options: TwilioWebhookConsumerOptions & {
     limit?: number;
-    store: TwilioLifecycleStore;
+    managed?: DispatchInbox;
+    synthetic?: true;
+    inline?: boolean;
+    store?: TwilioLifecycleStore;
   },
 ) => {
-  const work = await options.store.claimPending(options.limit);
+  const managed = dispatchInbox(options as DispatchIntake, "twilio");
+  if (managed) {
+    const completed = await managed.drain(
+      "twilio",
+      (event, check) =>
+        deliverUnwatched(event, options, check, managed.scope.tenant),
+      options.limit,
+    );
+    return { claimed: completed, completed, errors: [] };
+  }
+  const work = await options.store!.claimPending(options.limit);
   let completed = 0;
   const errors: Array<{ error: unknown; eventId: string }> = [];
   for (const item of work) {
     try {
       await deliverTwilioWebhookEvent(item.event, options);
-      await options.store.complete(item.event.eventId, item.claimToken);
+      await options.store!.complete(item.event.eventId, item.claimToken);
       completed += 1;
     } catch (error) {
-      await options.store.release(item.event.eventId, item.claimToken);
+      await options.store!.release(item.event.eventId, item.claimToken);
       errors.push({ error, eventId: item.event.eventId });
     }
   }
@@ -375,13 +412,31 @@ export const createTwilioWebhookProcessor = (
     ) {
       throw new TwilioWebhookError("unexpected Twilio Messaging Service", 403);
     }
-    const result = await options.store.begin(event);
+    const managed = dispatchInbox(options as DispatchIntake, "twilio");
+    if (managed) {
+      const [disposition] = await managed.admit(
+        "twilio",
+        account.accountSid,
+        [twilioEnvelope(event)],
+        options.inline === true
+          ? (v, check) =>
+              deliverUnwatched(v, options, check, managed.scope.tenant)
+          : undefined,
+        (prev, next) =>
+          classifyTwilioStatusTransition(
+            prev as TwilioMessageStatus,
+            next as TwilioMessageStatus,
+          ) === "accepted",
+      );
+      return { event, disposition: disposition! };
+    }
+    const result = await options.store!.begin(event);
     if (result.claimToken !== undefined) {
       try {
         await deliverTwilioWebhookEvent(event, options);
-        await options.store.complete(event.eventId, result.claimToken);
+        await options.store!.complete(event.eventId, result.claimToken);
       } catch (error) {
-        await options.store.release(event.eventId, result.claimToken);
+        await options.store!.release(event.eventId, result.claimToken);
         throw error;
       }
     }
@@ -414,3 +469,12 @@ export const createTwilioWebhookHandler = (
     }
   };
 };
+
+export const twilioEnvelope = (event: TwilioWebhookEvent) => ({
+  id: event.eventId,
+  value: event,
+  receivedTime: true,
+  ...(event.kind === "delivery"
+    ? { order: { key: event.messageId, status: event.providerStatus } }
+    : {}),
+});

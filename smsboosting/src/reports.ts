@@ -1,3 +1,10 @@
+import {
+  dispatchInbox,
+  type DispatchIntake,
+  type DispatchInbox,
+  readDispatchBody,
+  assertDispatchBody,
+} from "@absolutejs/dispatch";
 import type {
   MessagingDeliveryEvent,
   MessagingEventHandler,
@@ -30,15 +37,19 @@ function reportTime(time: string) {
   return value;
 }
 export function createSmsBoostingReportHandler(options: {
-  inbox: WebhookInboxStore<MessagingDeliveryEvent>;
+  managed?: DispatchInbox;
+  synthetic?: true;
+  inline?: boolean;
+  inbox?: WebhookInboxStore<MessagingDeliveryEvent>;
   account: string;
+  onEvent?: MessagingEventHandler;
   verify: (request: Request, body: string) => boolean | Promise<boolean>;
 }) {
   return async (request: Request) => {
     if (request.method !== "PUT")
       return new Response(null, { status: 405, headers: { allow: "PUT" } });
-    const body = await request.text();
-    if (!(await options.verify(request, body)))
+    const body = await readDispatchBody(request);
+    if ((await options.verify(request, body)) !== true)
       return new Response(null, { status: 401 });
     const now = Date.now();
     let events: MessagingDeliveryEvent[];
@@ -90,8 +101,18 @@ export function createSmsBoostingReportHandler(options: {
     } catch {
       return new Response(null, { status: 400 });
     }
+    const managed = dispatchInbox(options as DispatchIntake, "smsboosting");
+    if (managed) {
+      await managed.admit(
+        "smsboosting",
+        options.account,
+        events.map((value) => ({ id: value.eventId, value })),
+        options.inline ? options.onEvent : undefined,
+      );
+      return new Response(null, { status: 200 });
+    }
     for (const event of events) {
-      await options.inbox.enqueue(
+      await options.inbox!.enqueue(
         {
           eventId: event.eventId,
           occurredAt: event.occurredAt,
@@ -106,16 +127,28 @@ export function createSmsBoostingReportHandler(options: {
   };
 }
 
-export function drainSmsBoostingReports(options: {
-  inbox: WebhookInboxStore<MessagingDeliveryEvent>;
+export async function drainSmsBoostingReports(options: {
+  managed?: DispatchInbox;
+  synthetic?: true;
+  inline?: boolean;
+  inbox?: WebhookInboxStore<MessagingDeliveryEvent>;
   onEvent: MessagingEventHandler;
   limit?: number;
   streamId?: string;
 }) {
+  const managed = dispatchInbox(options as DispatchIntake, "smsboosting");
+  if (managed) {
+    const completed = await managed.drain(
+      "smsboosting",
+      (v) => options.onEvent(v),
+      options.limit,
+    );
+    return completed;
+  }
   return drainWebhookInbox({
     provider: "smsboosting",
     ...(options.streamId === undefined ? {} : { streamId: options.streamId }),
-    store: options.inbox,
+    store: options.inbox!,
     limit: options.limit,
     handler: ({ payload }) => Promise.resolve(options.onEvent(payload)),
   });

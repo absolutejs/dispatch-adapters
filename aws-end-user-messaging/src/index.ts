@@ -1,3 +1,10 @@
+import {
+  dispatchInbox,
+  type DispatchIntake,
+  type DispatchInbox,
+  readDispatchBody,
+  assertDispatchBody,
+} from "@absolutejs/dispatch";
 import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import {
   CreateRegistrationCommand,
@@ -491,7 +498,10 @@ export const inspectAwsEndUserMessagingReadiness = async (input: {
 
 const deliveryStatus = (value: string): MessagingDeliveryEvent["status"] => {
   const normalized = value.toLowerCase();
-  if (normalized.includes("deliver")) return "delivered";
+  if (["delivered", "text_delivered", "_sms.delivered"].includes(normalized))
+    return "delivered";
+  if (["undelivered", "undeliverable", "text_unreachable"].includes(normalized))
+    return "undeliverable";
   if (normalized.includes("fail") || normalized.includes("reject"))
     return "failed";
   if (normalized.includes("send")) return "sent";
@@ -530,13 +540,26 @@ const parseAwsEndUserMessagingEvent = (
 
 export const createAwsEndUserMessagingEventHandler =
   (options: {
-    inbox: WebhookInboxStore<string>;
+    managed?: DispatchInbox;
+    synthetic?: true;
+    inline?: boolean;
+    inbox?: WebhookInboxStore<string>;
     streamId?: string;
-    verify: (headers: Headers, body: string) => Promise<boolean> | boolean;
+    verify: (
+      headers: Headers,
+      body: string,
+    ) => Promise<boolean | string> | boolean | string;
+    onEvent?: MessagingEventHandler;
   }) =>
   async (request: Request): Promise<Response> => {
-    const body = await request.text();
-    if (!(await options.verify(request.headers, body)))
+    if (request.method !== "POST") return new Response(null, { status: 405 });
+    const body = await readDispatchBody(request);
+    const managed = dispatchInbox(
+      options as DispatchIntake,
+      "aws-end-user-messaging",
+    );
+    const verified = await options.verify(request.headers, body);
+    if (managed ? verified !== managed.scope.account : verified !== true)
       return new Response("unauthorized", { status: 401 });
     let event: MessagingDeliveryEvent;
     try {
@@ -545,7 +568,25 @@ export const createAwsEndUserMessagingEventHandler =
       return new Response("invalid event", { status: 400 });
     }
     const now = Date.now();
-    await options.inbox.enqueue(
+    if (managed) {
+      const raw = JSON.parse(body);
+      if (typeof raw.id !== "string" || !raw.id.trim())
+        return new Response(null, { status: 400 });
+      await managed.admit(
+        "aws-end-user-messaging",
+        managed.scope.account,
+        [
+          {
+            id: event.eventId,
+            value: event,
+            receivedTime: !(raw.time ?? raw.detail?.timestamp ?? raw.timestamp),
+          },
+        ],
+        options.inline ? options.onEvent : undefined,
+      );
+      return new Response(null, { status: 202 });
+    }
+    await options.inbox!.enqueue(
       {
         eventId: event.eventId,
         occurredAt: event.occurredAt,
@@ -558,17 +599,33 @@ export const createAwsEndUserMessagingEventHandler =
     return new Response(null, { status: 202 });
   };
 
-export const drainAwsEndUserMessagingEventInbox = (options: {
-  inbox: WebhookInboxStore<string>;
+export const drainAwsEndUserMessagingEventInbox = async (options: {
+  managed?: DispatchInbox;
+  synthetic?: true;
+  inline?: boolean;
+  inbox?: WebhookInboxStore<string>;
   streamId?: string;
   limit?: number;
   onEvent: MessagingEventHandler;
-}) =>
-  drainWebhookInbox({
+}) => {
+  const managed = dispatchInbox(
+    options as DispatchIntake,
+    "aws-end-user-messaging",
+  );
+  if (managed) {
+    const completed = await managed.drain(
+      "aws-end-user-messaging",
+      (v) => options.onEvent(v),
+      options.limit,
+    );
+    return completed;
+  }
+  return drainWebhookInbox({
     provider: "aws-end-user-messaging",
     ...(options.streamId === undefined ? {} : { streamId: options.streamId }),
     handler: ({ payload }) =>
       options.onEvent(parseAwsEndUserMessagingEvent(payload)),
     ...(options.limit === undefined ? {} : { limit: options.limit }),
-    store: options.inbox,
+    store: options.inbox!,
   });
+};

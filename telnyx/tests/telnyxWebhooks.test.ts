@@ -63,6 +63,7 @@ describe("Telnyx signed messaging webhooks", () => {
   test("verifies, normalizes, and deduplicates delivery events", async () => {
     const events: TelnyxWebhookEvent[] = [];
     const processor = createTelnyxWebhookProcessor({
+      synthetic: true as const,
       handler: (event) => void events.push(event),
       inbox: createMemoryWebhookInboxStore(),
       now: () => NOW,
@@ -89,6 +90,7 @@ describe("Telnyx signed messaging webhooks", () => {
 
   test("accepts the previous public key during bounded rotation", async () => {
     const processor = createTelnyxWebhookProcessor({
+      synthetic: true as const,
       handler: () => {},
       inbox: createMemoryWebhookInboxStore(),
       now: () => NOW,
@@ -105,6 +107,7 @@ describe("Telnyx signed messaging webhooks", () => {
   test("normalizes RCS interactive inbound content", async () => {
     const seen: TelnyxWebhookEvent[] = [];
     const processor = createTelnyxWebhookProcessor({
+      synthetic: true as const,
       handler: (event) => void seen.push(event),
       inbox: createMemoryWebhookInboxStore(),
       now: () => NOW,
@@ -135,6 +138,7 @@ describe("Telnyx signed messaging webhooks", () => {
       store: createMemoryMessagingConsentStore(),
     });
     const processor = createTelnyxWebhookProcessor({
+      synthetic: true as const,
       consentLedger: ledger,
       handler: () => {},
       inbox: createMemoryWebhookInboxStore(),
@@ -172,6 +176,7 @@ describe("Telnyx signed messaging webhooks", () => {
   test("rejects forged, stale, wrong-profile, and unknown-account events", async () => {
     const options = {
       handler: () => {},
+      synthetic: true as const,
       inbox: createMemoryWebhookInboxStore<TelnyxWebhookEvent>(),
       now: () => NOW,
       resolveAccount: (organizationId: string) =>
@@ -201,6 +206,7 @@ describe("Telnyx signed messaging webhooks", () => {
 
   test("HTTP handler returns 500 on consumer failure so Telnyx retries", async () => {
     const handler = createTelnyxWebhookHandler({
+      synthetic: true as const,
       handler: () => {
         throw new Error("database unavailable");
       },
@@ -232,6 +238,7 @@ test("repeated signed delivery waits for reviewed recovery", async () => {
   };
   const inbox = createMemoryWebhookInboxStore<TelnyxWebhookEvent>();
   const config = {
+    synthetic: true as const,
     inbox,
     handler,
     now: () => NOW,

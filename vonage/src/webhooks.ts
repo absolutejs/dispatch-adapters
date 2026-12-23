@@ -1,3 +1,10 @@
+import {
+  dispatchInbox,
+  type DispatchIntake,
+  type DispatchInbox,
+  readDispatchBody,
+  assertDispatchBody,
+} from "@absolutejs/dispatch";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type {
   MessagingConsentLedger,
@@ -39,7 +46,10 @@ export type VonageWebhookAccountConfiguration = {
 export type CreateVonageWebhookProcessorOptions = {
   consentLedger?: MessagingConsentLedger;
   handler: (event: VonageWebhookEvent) => Promise<void> | void;
-  inbox: WebhookInboxStore<VonageWebhookEvent>;
+  managed?: DispatchInbox;
+  synthetic?: true;
+  inline?: boolean;
+  inbox?: WebhookInboxStore<VonageWebhookEvent>;
   now?: () => number;
   replayToleranceMs?: number;
   resolveAccount: (
@@ -354,7 +364,12 @@ type Effects = Pick<
   CreateVonageWebhookProcessorOptions,
   "consentLedger" | "handler" | "resolveConsentScopes"
 >;
-async function applyEffects(options: Effects, event: VonageWebhookEvent) {
+async function applyEffects(
+  options: Effects,
+  event: VonageWebhookEvent,
+  check?: () => Promise<void>,
+  tenant?: string,
+) {
   if (
     event.kind === "consent" &&
     event.action !== "help" &&
@@ -371,6 +386,9 @@ async function applyEffects(options: Effects, event: VonageWebhookEvent) {
       );
     }
     for (const scope of scopes) {
+      if (check && scope.tenant !== tenant)
+        throw Error("Consent tenant mismatch");
+      await check?.();
       const fullScope = {
         ...scope,
         recipient: event.from.address,
@@ -388,6 +406,7 @@ async function applyEffects(options: Effects, event: VonageWebhookEvent) {
       }
     }
   }
+  await check?.();
   await options.handler(event);
 }
 export const createVonageWebhookProcessor = (
@@ -397,6 +416,9 @@ export const createVonageWebhookProcessor = (
     authorization: string | undefined;
     rawBody: string;
   }) => {
+    input = structuredClone(input);
+    assertDispatchBody(input.rawBody);
+    const managed = dispatchInbox(options as DispatchIntake, "vonage");
     if (input.authorization?.startsWith("Bearer ") !== true) {
       throw new VonageWebhookError(401, "missing Vonage Bearer webhook JWT");
     }
@@ -413,11 +435,23 @@ export const createVonageWebhookProcessor = (
     }
     const event = normalize(payload, account.apiKey, claims.jti!);
     const now = options.now?.() ?? Date.now();
-    await options.inbox.purgeCompleted(
+    if (managed) {
+      const [disposition] = await managed.admit(
+        "vonage",
+        account.apiKey,
+        [{ id: event.eventId, value: event }],
+        options.inline === true
+          ? (v: any, check: () => Promise<void>) =>
+              applyEffects(options, v, check, managed.scope.tenant)
+          : undefined,
+      );
+      return { disposition: disposition!, event };
+    }
+    await options.inbox!.purgeCompleted(
       Math.max(0, now - (options.retentionMs ?? 24 * 60 * 60_000)),
       { provider: "vonage", streamId: account.apiKey },
     );
-    const claim = await options.inbox.accept({
+    const claim = await options.inbox!.accept({
       eventId: event.eventId,
       occurredAt: event.occurredAt,
       payload: event,
@@ -427,7 +461,7 @@ export const createVonageWebhookProcessor = (
     if (claim.token === undefined)
       return { disposition: claim.disposition, event };
     await deliverWebhookClaim(
-      options.inbox,
+      options.inbox!,
       { event: claim.event, token: claim.token },
       ({ payload }) => applyEffects(options, payload),
     );
@@ -437,14 +471,25 @@ export const createVonageWebhookProcessor = (
 
 export const drainVonageWebhookInbox = async (
   options: Effects &
-    Pick<CreateVonageWebhookProcessorOptions, "inbox"> & { streamId?: string },
-) =>
-  drainWebhookInbox({
+    Pick<
+      CreateVonageWebhookProcessorOptions,
+      "inbox" | "managed" | "synthetic"
+    > & { streamId?: string },
+) => {
+  const managed = dispatchInbox(options as DispatchIntake, "vonage");
+  if (managed)
+    return managed.drain(
+      "vonage",
+      (v, check) => applyEffects(options, v, check, managed.scope.tenant),
+      undefined,
+    );
+  return drainWebhookInbox({
     provider: "vonage",
     ...(options.streamId === undefined ? {} : { streamId: options.streamId }),
     handler: ({ payload }) => applyEffects(options, payload),
-    store: options.inbox,
+    store: options.inbox!,
   });
+};
 
 export const createVonageWebhookHandler = (
   options: CreateVonageWebhookProcessorOptions,
@@ -454,7 +499,7 @@ export const createVonageWebhookHandler = (
     try {
       const result = await processor.process({
         authorization: request.headers.get("authorization") ?? undefined,
-        rawBody: await request.text(),
+        rawBody: await readDispatchBody(request),
       });
       return Response.json(
         { disposition: result.disposition, eventId: result.event.eventId },
@@ -463,7 +508,7 @@ export const createVonageWebhookHandler = (
     } catch (error) {
       const status = error instanceof VonageWebhookError ? error.status : 500;
       return Response.json(
-        { error: error instanceof Error ? error.message : String(error) },
+        { error: "Webhook processing rejected" },
         { status },
       );
     }

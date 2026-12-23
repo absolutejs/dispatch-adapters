@@ -148,6 +148,7 @@ describe("twilio_handlers", () => {
       if (claim.claimToken) await later.release(id, claim.claimToken);
     }
     const result = await drainTwilioEventStreamInbox({
+      synthetic: true as const,
       onEvent: () => {
         throw new Error("consumer broke");
       },

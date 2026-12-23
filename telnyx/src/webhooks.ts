@@ -1,3 +1,10 @@
+import {
+  dispatchInbox,
+  type DispatchIntake,
+  type DispatchInbox,
+  readDispatchBody,
+  assertDispatchBody,
+} from "@absolutejs/dispatch";
 import { verify } from "node:crypto";
 import type {
   MessagingConsentLedger,
@@ -48,7 +55,10 @@ export type TelnyxWebhookAccountConfiguration = {
 export type CreateTelnyxWebhookProcessorOptions = {
   consentLedger?: MessagingConsentLedger;
   handler: (event: TelnyxWebhookEvent) => Promise<void> | void;
-  inbox: WebhookInboxStore<TelnyxWebhookEvent>;
+  managed?: DispatchInbox;
+  synthetic?: true;
+  inline?: boolean;
+  inbox?: WebhookInboxStore<TelnyxWebhookEvent>;
   now?: () => number;
   replayToleranceMs?: number;
   resolveAccount: (
@@ -94,8 +104,16 @@ const addressOf = (value: unknown) => {
 
 const normalizedStatus = (status: string): MessagingDeliveryStatus => {
   const value = status.toLowerCase();
-  if (value.includes("deliver"))
-    return value.includes("fail") ? "undeliverable" : "delivered";
+  if (value === "delivered") return "delivered";
+  if (
+    [
+      "undelivered",
+      "undeliverable",
+      "delivery_failed",
+      "delivery_unconfirmed",
+    ].includes(value)
+  )
+    return value === "delivery_unconfirmed" ? "unknown" : "undeliverable";
   if (value.includes("fail")) return "failed";
   if (value === "queued" || value === "sending" || value === "sent")
     return value;
@@ -282,7 +300,12 @@ type Effects = Pick<
   CreateTelnyxWebhookProcessorOptions,
   "consentLedger" | "handler" | "resolveConsentScopes"
 >;
-async function applyEffects(options: Effects, event: TelnyxWebhookEvent) {
+async function applyEffects(
+  options: Effects,
+  event: TelnyxWebhookEvent,
+  check?: () => Promise<void>,
+  tenant?: string,
+) {
   if (
     event.kind === "consent" &&
     event.action !== "help" &&
@@ -297,6 +320,9 @@ async function applyEffects(options: Effects, event: TelnyxWebhookEvent) {
         "consent scope resolver returned no programs",
       );
     for (const scope of scopes) {
+      if (check && scope.tenant !== tenant)
+        throw Error("Consent tenant mismatch");
+      await check?.();
       const evidence = {
         at: event.occurredAt,
         idempotencyKey: `telnyx:${event.eventId}:${scope.programId}:${event.from.transport}`,
@@ -312,6 +338,7 @@ async function applyEffects(options: Effects, event: TelnyxWebhookEvent) {
       else await options.consentLedger.revoke(fullScope, evidence);
     }
   }
+  await check?.();
   await options.handler(event);
 }
 export const createTelnyxWebhookProcessor = (
@@ -322,6 +349,9 @@ export const createTelnyxWebhookProcessor = (
     signature: string | undefined;
     timestamp: string | undefined;
   }) => {
+    input = structuredClone(input);
+    assertDispatchBody(input.rawBody);
+    const managed = dispatchInbox(options as DispatchIntake, "telnyx");
     if (input.signature === undefined || input.timestamp === undefined) {
       throw new TelnyxWebhookError(401, "missing Telnyx signature headers");
     }
@@ -366,11 +396,23 @@ export const createTelnyxWebhookProcessor = (
       );
     }
     const event = normalize(envelope, organizationId);
-    await options.inbox.purgeCompleted(
+    if (managed) {
+      const [disposition] = await managed.admit(
+        "telnyx",
+        organizationId,
+        [{ id: event.eventId, value: event }],
+        options.inline === true
+          ? (v: any, check: () => Promise<void>) =>
+              applyEffects(options, v, check, managed.scope.tenant)
+          : undefined,
+      );
+      return { disposition: disposition!, event };
+    }
+    await options.inbox!.purgeCompleted(
       Math.max(0, now - (options.retentionMs ?? 24 * 60 * 60_000)),
       { provider: "telnyx", streamId: organizationId },
     );
-    const claim = await options.inbox.accept({
+    const claim = await options.inbox!.accept({
       eventId: event.eventId,
       occurredAt: event.occurredAt,
       payload: event,
@@ -380,7 +422,7 @@ export const createTelnyxWebhookProcessor = (
     if (claim.token === undefined)
       return { disposition: claim.disposition, event };
     await deliverWebhookClaim(
-      options.inbox,
+      options.inbox!,
       { event: claim.event, token: claim.token },
       ({ payload }) => applyEffects(options, payload),
     );
@@ -390,14 +432,25 @@ export const createTelnyxWebhookProcessor = (
 
 export const drainTelnyxWebhookInbox = async (
   options: Effects &
-    Pick<CreateTelnyxWebhookProcessorOptions, "inbox"> & { streamId?: string },
-) =>
-  drainWebhookInbox({
+    Pick<
+      CreateTelnyxWebhookProcessorOptions,
+      "inbox" | "managed" | "synthetic"
+    > & { streamId?: string },
+) => {
+  const managed = dispatchInbox(options as DispatchIntake, "telnyx");
+  if (managed)
+    return managed.drain(
+      "telnyx",
+      (v, check) => applyEffects(options, v, check, managed.scope.tenant),
+      undefined,
+    );
+  return drainWebhookInbox({
     provider: "telnyx",
     ...(options.streamId === undefined ? {} : { streamId: options.streamId }),
     handler: ({ payload }) => applyEffects(options, payload),
-    store: options.inbox,
+    store: options.inbox!,
   });
+};
 
 export const createTelnyxWebhookHandler = (
   options: CreateTelnyxWebhookProcessorOptions,
@@ -406,7 +459,7 @@ export const createTelnyxWebhookHandler = (
   return async (request: Request) => {
     try {
       const result = await processor.process({
-        rawBody: await request.text(),
+        rawBody: await readDispatchBody(request),
         signature: request.headers.get("telnyx-signature-ed25519") ?? undefined,
         timestamp: request.headers.get("telnyx-timestamp") ?? undefined,
       });
@@ -418,7 +471,7 @@ export const createTelnyxWebhookHandler = (
       const status = error instanceof TelnyxWebhookError ? error.status : 500;
       return new Response(
         JSON.stringify({
-          error: error instanceof Error ? error.message : String(error),
+          error: "Webhook processing rejected",
         }),
         {
           headers: { "content-type": "application/json" },

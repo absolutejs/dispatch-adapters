@@ -1,3 +1,10 @@
+import {
+  dispatchInbox,
+  type DispatchIntake,
+  type DispatchInbox,
+  readDispatchBody,
+  assertDispatchBody,
+} from "@absolutejs/dispatch";
 import { recordTwilioCall, watchTwilioStore } from "./healthLog";
 import twilio from "twilio";
 import type { TwilioPostgresPool } from "./postgresLifecycle";
@@ -310,7 +317,10 @@ export type CreateTwilioEventStreamHandlerOptions = {
   ) => Promise<readonly [string, ...string[]]> | readonly [string, ...string[]];
   onEvent: (event: TwilioCloudEvent) => Promise<void> | void;
   publicUrl: string;
-  store: TwilioEventStreamStore;
+  managed?: DispatchInbox;
+  synthetic?: true;
+  inline?: boolean;
+  store?: TwilioEventStreamStore;
   maxBodyBytes?: number;
 };
 
@@ -330,7 +340,10 @@ export const createTwilioEventStreamProcessor = (
     ) {
       throw new TwilioWebhookError("Event Streams requires JSON", 415);
     }
-    const rawBody = await request.text();
+    const rawBody = await readDispatchBody(
+      request,
+      options.maxBodyBytes ?? 1048576,
+    );
     if (
       new TextEncoder().encode(rawBody).byteLength >
       (options.maxBodyBytes ?? 1024 * 1024)
@@ -338,7 +351,7 @@ export const createTwilioEventStreamProcessor = (
       throw new TwilioWebhookError("Event Streams body is too large", 413);
     }
     const events = parseEvents(rawBody);
-    const tokens = await options.resolveAuthTokens(events);
+    const tokens = await options.resolveAuthTokens(structuredClone(events));
     const signature = request.headers.get("x-twilio-signature");
     if (
       signature === null ||
@@ -361,18 +374,36 @@ export const createTwilioEventStreamProcessor = (
     ) {
       throw new TwilioWebhookError("invalid Event Streams signature", 403);
     }
+    const managed = dispatchInbox(options as DispatchIntake, "twilio-events");
+    if (managed) {
+      const rows = events.map((event) =>
+        twilioStreamEnvelope(event, managed.scope.account),
+      );
+      const states = await managed.admit(
+        "twilio-events",
+        managed.scope.account,
+        rows,
+        options.inline === true ? (v) => options.onEvent(v) : undefined,
+      );
+      return states.map((disposition) => ({
+        disposition:
+          disposition === "accepted"
+            ? ("accepted" as const)
+            : ("duplicate" as const),
+      }));
+    }
     const results: TwilioEventStreamClaim[] = [];
     for (const event of events) {
-      const claim = await options.store.begin(event);
+      const claim = await options.store!.begin(event);
       results.push(claim);
       if (claim.claimToken === undefined) continue;
       try {
         await recordTwilioCall("handlers", `event-stream.${event.type}`, () =>
           options.onEvent(event),
         );
-        await options.store.complete(event.id, claim.claimToken);
+        await options.store!.complete(event.id, claim.claimToken);
       } catch (error) {
-        await options.store.release(event.id, claim.claimToken);
+        await options.store!.release(event.id, claim.claimToken);
         throw error;
       }
     }
@@ -406,11 +437,23 @@ export const createTwilioEventStreamHandler = (
 };
 
 export const drainTwilioEventStreamInbox = async (
-  options: Pick<CreateTwilioEventStreamHandlerOptions, "onEvent" | "store"> & {
+  options: Pick<
+    CreateTwilioEventStreamHandlerOptions,
+    "onEvent" | "store" | "managed" | "synthetic"
+  > & {
     limit?: number;
   },
 ) => {
-  const work = await options.store.claimPending(options.limit);
+  const managed = dispatchInbox(options as DispatchIntake, "twilio-events");
+  if (managed) {
+    const completed = await managed.drain(
+      "twilio-events",
+      (event) => options.onEvent(event),
+      options.limit,
+    );
+    return { claimed: completed, completed, errors: [] };
+  }
+  const work = await options.store!.claimPending(options.limit);
   let completed = 0;
   const errors: Array<{ error: unknown; eventId: string }> = [];
   for (const item of work) {
@@ -420,10 +463,10 @@ export const drainTwilioEventStreamInbox = async (
         `event-stream.${item.event.type}`,
         () => options.onEvent(item.event),
       );
-      await options.store.complete(item.event.id, item.claimToken);
+      await options.store!.complete(item.event.id, item.claimToken);
       completed += 1;
     } catch (error) {
-      await options.store.release(item.event.id, item.claimToken);
+      await options.store!.release(item.event.id, item.claimToken);
       errors.push({ error, eventId: item.event.id });
     }
   }
@@ -445,3 +488,19 @@ export const createPostgresTwilioEventStreamStore = (
     "event-stream",
     createUnwatchedPostgresTwilioEventStreamStore(...args),
   );
+
+export function twilioStreamEnvelope(event: TwilioCloudEvent, account: string) {
+  const data = event.data as Record<string, unknown>;
+  const ids = [data?.accountSid, data?.account_sid, data?.accountsid].filter(
+    (x) => x !== undefined,
+  );
+  if (
+    !ids.length ||
+    !ids.every((x) => x === account) ||
+    !event.id ||
+    !event.type ||
+    !Number.isFinite(Date.parse(event.time))
+  )
+    throw Error("Unbound Twilio stream");
+  return { id: event.id, value: event };
+}

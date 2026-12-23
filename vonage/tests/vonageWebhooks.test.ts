@@ -49,6 +49,7 @@ const options = (
   handler: (event: VonageWebhookEvent) => {
     events.push(event);
   },
+  synthetic: true as const,
   inbox: createMemoryWebhookInboxStore<VonageWebhookEvent>(),
   now: () => NOW,
   resolveAccount: (apiKey: string) =>

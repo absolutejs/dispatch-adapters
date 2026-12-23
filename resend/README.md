@@ -155,3 +155,9 @@ Webhook signing secrets are host ingress credentials, not provider-send
 credentials. Store one under the exact project secret alias
 `RESEND_WEBHOOK_SECRET`; do not place it in an adapter installation or resolve
 it during email sends.
+
+### Verified outbound route
+
+Apply DISPATCH_CAPTURE_SQL. Supply createPostgresDispatchCapture(runner, codec), an exact account and a credential callback for that account. Use the returned adapter in createDispatcher and its retriesDisabled and verifyAcceptance hooks in protection. Keep live authorization and durable results enabled. Only use fixture in isolated tests. The route uses one HTTPS POST, captures the ID and independently fetches the accepted record. Use lookup(attempt) for separately authorized investigation. Hold missing captures, mismatches and lost responses for review. Never resubmit to resolve uncertainty.
+
+Use createVerifiedResendAdapter with a bearer API key, explicit from, to, subject, text and/or HTML, and optional cc and bcc. Include the exact plain-text alternative when using HTML to avoid mismatches from generated text. Provider tags bind the attempt. Unsupported options fail closed.

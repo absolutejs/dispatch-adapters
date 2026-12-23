@@ -39,6 +39,7 @@ describe("Twilio Event Streams", () => {
   test("validates raw JSON signatures and deduplicates CloudEvents", async () => {
     const received: TwilioCloudEvent[] = [];
     const process = createTwilioEventStreamProcessor({
+      synthetic: true as const,
       onEvent: (item) => void received.push(item),
       publicUrl: URL,
       resolveAuthTokens: () => [TOKEN],
@@ -52,6 +53,7 @@ describe("Twilio Event Streams", () => {
   test("recovers released work after Event Streams stops retrying", async () => {
     const store = createMemoryTwilioEventStreamStore();
     const process = createTwilioEventStreamProcessor({
+      synthetic: true as const,
       onEvent: () => {
         throw new Error("consumer down");
       },
@@ -63,6 +65,7 @@ describe("Twilio Event Streams", () => {
     const recovered: string[] = [];
     expect(
       await drainTwilioEventStreamInbox({
+        synthetic: true as const,
         onEvent: (item) => void recovered.push(item.id),
         store,
       }),
@@ -72,6 +75,7 @@ describe("Twilio Event Streams", () => {
 
   test("rejects forged Event Streams signatures", async () => {
     const process = createTwilioEventStreamProcessor({
+      synthetic: true as const,
       onEvent: () => {},
       publicUrl: URL,
       resolveAuthTokens: () => ["different-token"],

@@ -48,6 +48,7 @@ const options = (
   handler: (event: SinchWebhookEvent) => {
     events.push(event);
   },
+  synthetic: true as const,
   inbox: createMemoryWebhookInboxStore<SinchWebhookEvent>(),
   now: () => NOW,
   resolveAccount: (key: string) =>

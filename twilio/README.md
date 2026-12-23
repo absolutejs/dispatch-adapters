@@ -292,3 +292,17 @@ optional peer dependency, needed only for this entry point. Needs
 With a Dispatch version that supports `messagingFailover`, this adapter recognizes a rejected create request carrying HTTP 429 and Twilio error 20429 as eligible for a backup provider. Timeouts and delivery events do not trigger a second submission. This works independently of Twilio's RCS-to-SMS fallback.
 
 [Twilio error 20429](https://www.twilio.com/docs/api/errors/20429)
+
+### Protected callback migration
+
+Stop legacy writers and inventory historical events before enabling this version. Install Dispatch 0.11.1 and DISPATCH_INBOX_SCHEMA_SQL. Use createPostgresDispatchInbox with one immutable provider, tenant, verified account and stream, transactional runner, protected codec, live authorize and independent verifyReview callbacks. Pass the resulting object as managed to both intake and drain. Use independent streams for separate accounts. Bind Sinch streams to application IDs. AWS and Infobip verification must return the authenticated account identifier. Restrict synthetic mode and old memory stores to isolated offline fixtures.
+
+Acknowledge after durable admission. Set inline to true for post-commit execution through the same guarded worker. Investigate pending attempts with the original tenant and account. Confirm verified effects or verify no effect including consent changes before audited release. Do not replay uncertain events or treat provider acceptance as delivery.
+
+### Verified outbound route
+
+Apply DISPATCH_CAPTURE_SQL. Supply createPostgresDispatchCapture(runner, codec), an exact account and a credential callback for that account. Use the returned adapter in createDispatcher and its retriesDisabled and verifyAcceptance hooks in protection. Keep live authorization and durable results enabled. Only use fixture in isolated tests. The route uses one HTTPS POST, captures the ID and independently fetches the accepted record. Use lookup(attempt) for separately authorized investigation. Hold missing captures, mismatches and lost responses for review. Never resubmit to resolve uncertainty.
+
+Use createVerifiedTwilioAdapter with the account SID, auth token callback, serviceSid and explicit from and to numbers. For MMS configure mediaOrigins with exact HTTPS origins and extensions.twilio.sha256 with one approved lowercase digest per URL. Up to five files of 5 MiB each are checked against the provider media list. Redirected, unavailable or transformed media require review.
+
+Configure separate twilio and twilio-events inboxes. Replace deliverTwilioWebhookEvent with drainTwilioWebhookInbox. During offline cutover call importTwilioPending in event ID order, passing after from the last result. Supply a durable audit callback, stopped-writer evidence and verifyPending returning the authenticated original only after independently verifying account, event, consent effects and absence of previous delivery. Keep legacy tables isolated and quarantine skipped records. Review terminal status history and reject historical retries at ingress before enabling new writers.

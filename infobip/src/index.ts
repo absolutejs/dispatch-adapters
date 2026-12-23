@@ -1,3 +1,10 @@
+import {
+  dispatchInbox,
+  type DispatchIntake,
+  type DispatchInbox,
+  readDispatchBody,
+  assertDispatchBody,
+} from "@absolutejs/dispatch";
 import { consumeDispatchPermit } from "@absolutejs/dispatch";
 import type {
   MessagingAdapter,
@@ -407,7 +414,10 @@ export const createInfobipOperationsClient = (options: {
 
 const eventStatus = (value: string): MessagingDeliveryEvent["status"] => {
   const status = value.toLowerCase();
-  if (status.includes("deliver")) return "delivered";
+  if (["delivered", "delivered_to_handset"].includes(status))
+    return "delivered";
+  if (["undelivered", "undeliverable", "delivery_failed"].includes(status))
+    return "undeliverable";
   if (status.includes("read") || status.includes("seen")) return "read";
   if (status.includes("expire")) return "expired";
   if (status.includes("reject") || status.includes("fail")) return "failed";
@@ -515,25 +525,86 @@ const webhookEvents = (body: string): MessagingEvent[] => {
 
 export const createInfobipWebhookHandler =
   (options: {
-    inbox: WebhookInboxStore<string>;
+    managed?: DispatchInbox;
+    synthetic?: true;
+    inline?: boolean;
+    inbox?: WebhookInboxStore<string>;
     streamId?: string;
-    verify: (headers: Headers, body: string) => Promise<boolean> | boolean;
+    verify: (
+      headers: Headers,
+      body: string,
+    ) => Promise<boolean | string> | boolean | string;
+    onEvent?: MessagingEventHandler;
   }) =>
   async (request: Request) => {
-    const body = await request.text();
-    if (!(await options.verify(request.headers, body)))
+    if (request.method !== "POST") return new Response(null, { status: 405 });
+    const body = await readDispatchBody(request);
+    const managed = dispatchInbox(options as DispatchIntake, "infobip");
+    const verified = await options.verify(request.headers, body);
+    if (managed ? verified !== managed.scope.account : verified !== true)
       return new Response("unauthorized", { status: 401 });
     try {
       JSON.parse(body);
     } catch {
       return new Response("invalid JSON", { status: 400 });
     }
+    if (managed) {
+      const raw = JSON.parse(body);
+      if (
+        !raw ||
+        typeof raw !== "object" ||
+        Array.isArray(raw) ||
+        (raw.results !== undefined && raw.messages !== undefined)
+      )
+        return new Response(null, { status: 400 });
+      const parts = raw.results ?? raw.messages ?? [raw];
+      if (!Array.isArray(parts) || !parts.length || parts.length > 500)
+        return new Response(null, { status: 400 });
+      const rows = [];
+      for (const item of parts) {
+        if (!item || typeof (item.messageId ?? item.messageID) !== "string")
+          return new Response(null, { status: 400 });
+        if (
+          !(item.messageId ?? item.messageID).trim() ||
+          item.results !== undefined ||
+          item.messages !== undefined ||
+          (item.eventId !== undefined &&
+            (typeof item.eventId !== "string" || !item.eventId.trim())) ||
+          !(typeof item.status === "string"
+            ? item.status.trim()
+            : item.status !== undefined
+              ? typeof item.status?.name === "string" && item.status.name.trim()
+              : item.seenAt || addressOf(item.from))
+        )
+          return new Response(null, { status: 400 });
+        const [value] = webhookEvents(JSON.stringify(item));
+        if (!value || !Number.isSafeInteger(value.occurredAt) || !value.eventId)
+          return new Response(null, { status: 400 });
+        rows.push({
+          id: value.eventId,
+          value,
+          receivedTime: !(
+            item.doneAt ??
+            item.seenAt ??
+            item.receivedAt ??
+            item.receivedTimestamp
+          ),
+        });
+      }
+      await managed.admit(
+        "infobip",
+        managed.scope.account,
+        rows,
+        options.inline ? options.onEvent : undefined,
+      );
+      return new Response(null, { status: 202 });
+    }
     const digest = Buffer.from(
       await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)),
     ).toString("hex");
     const id = request.headers.get("x-request-id") ?? `infobip:${digest}`;
     const now = Date.now();
-    await options.inbox.enqueue(
+    await options.inbox!.enqueue(
       {
         eventId: id,
         occurredAt: now,
@@ -547,11 +618,23 @@ export const createInfobipWebhookHandler =
   };
 
 export const drainInfobipWebhookInbox = async (options: {
-  inbox: WebhookInboxStore<string>;
+  managed?: DispatchInbox;
+  synthetic?: true;
+  inline?: boolean;
+  inbox?: WebhookInboxStore<string>;
   streamId?: string;
   limit?: number;
   onEvent: MessagingEventHandler;
 }) => {
+  const managed = dispatchInbox(options as DispatchIntake, "infobip");
+  if (managed) {
+    const completed = await managed.drain(
+      "infobip",
+      (v) => options.onEvent(v),
+      options.limit,
+    );
+    return { completed, claimed: completed };
+  }
   const completed = await drainWebhookInbox({
     provider: "infobip",
     ...(options.streamId === undefined ? {} : { streamId: options.streamId }),
@@ -559,7 +642,7 @@ export const drainInfobipWebhookInbox = async (options: {
       for (const event of webhookEvents(payload)) await options.onEvent(event);
     },
     ...(options.limit === undefined ? {} : { limit: options.limit }),
-    store: options.inbox,
+    store: options.inbox!,
   });
   return { claimed: completed, completed };
 };

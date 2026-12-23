@@ -144,6 +144,7 @@ test("read operations, signed credentials and job submission follow documented f
 test("report intake authenticates, validates atomically and deduplicates repeat reports", async () => {
   const inbox = createMemoryWebhookInboxStore<MessagingDeliveryEvent>();
   const handler = createSmsBoostingReportHandler({
+    synthetic: true as const,
     account: "example",
     inbox,
     verify: (req) => req.headers.get("authorization") === "verified",
@@ -159,12 +160,19 @@ test("report intake authenticates, validates atomically and deduplicates repeat 
     );
   expect((await put([row], false)).status).toBe(401);
   expect((await put([row, {}])).status).toBe(400);
-  expect(await drainSmsBoostingReports({ inbox, onEvent: () => {} })).toBe(0);
+  expect(
+    await drainSmsBoostingReports({
+      synthetic: true as const,
+      inbox,
+      onEvent: () => {},
+    }),
+  ).toBe(0);
   await put([row]);
   await Bun.sleep(10);
   await put([row]);
   expect(
     await drainSmsBoostingReports({
+      synthetic: true as const,
       inbox,
       onEvent: (event) => {
         expect(event.messageId).toBe("3");

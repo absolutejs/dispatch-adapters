@@ -145,6 +145,7 @@ describe("AWS End User Messaging adapter", () => {
       occurredAt: 1,
     });
     const handler = createAwsEndUserMessagingEventHandler({
+      synthetic: true as const,
       inbox,
       verify: (headers) => headers.get("authorization") === "trusted",
     });
@@ -174,6 +175,7 @@ describe("AWS End User Messaging adapter", () => {
     const events: unknown[] = [];
     expect(
       await drainAwsEndUserMessagingEventInbox({
+        synthetic: true as const,
         inbox,
         onEvent: (event) => {
           events.push(event);

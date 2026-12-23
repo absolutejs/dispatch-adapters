@@ -8,6 +8,62 @@
 					"kind": "breaking",
 					"migration": {
 						"manual": true,
+						"instruction": "Stop legacy workers. Configure a protected Dispatch inbox per tenant and account stream with live authorization and audited recovery. Use synthetic only in offline fixtures."
+					},
+					"summary": "Support protected Dispatch intake or verified single-attempt delivery with Dispatch 0.11.1.",
+					"symbols": [
+						"CreateTwilioEventStreamHandlerOptions",
+						"CreateTwilioWebhookHandlerOptions",
+						"TwilioCloudEvent",
+						"TwilioComplianceStatusReport",
+						"TwilioConsentEvent",
+						"TwilioEventStreamClaim",
+						"TwilioEventStreamStore",
+						"TwilioEventStreamStoreOptions",
+						"TwilioEventStreamWorkItem",
+						"TwilioHealthEvent",
+						"TwilioInboundEvent",
+						"TwilioReadinessReport",
+						"TwilioScheduledMessageReport",
+						"TwilioStatusEvent",
+						"TwilioWebhookAccountConfiguration",
+						"TwilioWebhookError",
+						"TwilioWebhookEvent",
+						"TwilioWebhookProcessingResult",
+						"createMemoryTwilioEventStreamStore",
+						"createPostgresTwilioEventStreamStore",
+						"createTwilioEventStreamHandler",
+						"createTwilioEventStreamProcessor",
+						"createTwilioWebhookHandler",
+						"createTwilioWebhookProcessor",
+						"createVerifiedTwilioAdapter",
+						"drainTwilioEventStreamInbox",
+						"drainTwilioWebhookInbox",
+						"importTwilioPending",
+						"parseTwilioWebhookEvent"
+					]
+				},
+				{
+					"kind": "removed",
+					"migration": {
+						"manual": true,
+						"instruction": "Use drainTwilioWebhookInbox with a protected managed inbox."
+					},
+					"summary": "Remove direct callback execution.",
+					"symbols": [
+						"deliverTwilioWebhookEvent"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.9.0"
+		},
+		{
+			"changes": [
+				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
 						"instruction": "Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt."
 					},
 					"summary": "Require a one-use Dispatch permit for every outbound adapter send.",

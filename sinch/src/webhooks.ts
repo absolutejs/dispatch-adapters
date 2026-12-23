@@ -1,3 +1,10 @@
+import {
+  dispatchInbox,
+  type DispatchIntake,
+  type DispatchInbox,
+  readDispatchBody,
+  assertDispatchBody,
+} from "@absolutejs/dispatch";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type {
   MessagingConsentLedger,
@@ -55,7 +62,11 @@ export type SinchWebhookHeaders = {
 };
 
 export type CreateSinchWebhookIntakeOptions = {
-  inbox: WebhookInboxStore<SinchWebhookEvent>;
+  effects?: SinchWebhookEffectsOptions;
+  managed?: DispatchInbox;
+  synthetic?: true;
+  inline?: boolean;
+  inbox?: WebhookInboxStore<SinchWebhookEvent>;
   now?: () => number;
   replayToleranceMs?: number;
   resolveAccount: (
@@ -480,6 +491,8 @@ const verify = (
 const applySinchWebhookEffects = async (
   options: SinchWebhookEffectsOptions,
   event: SinchWebhookEvent,
+  check?: () => Promise<void>,
+  tenant?: string,
 ) => {
   if (
     event.kind === "consent" &&
@@ -497,6 +510,9 @@ const applySinchWebhookEffects = async (
       );
     }
     for (const scope of scopes) {
+      if (check && scope.tenant !== tenant)
+        throw Error("Consent tenant mismatch");
+      await check?.();
       const fullScope = {
         ...scope,
         recipient: event.from.address,
@@ -514,6 +530,7 @@ const applySinchWebhookEffects = async (
       }
     }
   }
+  await check?.();
   await options.handler(event);
 };
 
@@ -525,6 +542,9 @@ export const createSinchWebhookIntake = (
     headers: SinchWebhookHeaders;
     rawBody: string;
   }) => {
+    input = structuredClone(input);
+    assertDispatchBody(input.rawBody);
+    const managed = dispatchInbox(options as DispatchIntake, "sinch");
     const account = await options.resolveAccount(input.accountKey);
     if (account === undefined) {
       throw new SinchWebhookError(401, "unknown Sinch webhook account");
@@ -551,11 +571,30 @@ export const createSinchWebhookIntake = (
       throw new SinchWebhookError(403, "unexpected Sinch project or app");
     }
     const event = normalize(payload, account.projectId);
-    await options.inbox.purgeCompleted(
+    if (managed) {
+      if (managed.scope.stream !== payload.app_id)
+        throw Error("Unexpected Sinch application");
+      const [disposition] = await managed.admit(
+        "sinch",
+        account.projectId,
+        [{ id: event.eventId, value: event }],
+        options.effects && options.inline === true
+          ? (v: any, check: () => Promise<void>) =>
+              applySinchWebhookEffects(
+                options.effects!,
+                v,
+                check,
+                managed.scope.tenant,
+              )
+          : undefined,
+      );
+      return { disposition: disposition!, event };
+    }
+    await options.inbox!.purgeCompleted(
       Math.max(0, now - (options.retentionMs ?? 24 * 60 * 60_000)),
       { provider: "sinch", streamId: `${account.projectId}:${payload.app_id}` },
     );
-    const claim = await options.inbox.enqueue(
+    const claim = await options.inbox!.enqueue(
       {
         eventId: event.eventId,
         occurredAt: event.occurredAt,
@@ -571,18 +610,30 @@ export const createSinchWebhookIntake = (
 
 export const drainSinchWebhookInbox = async (
   options: SinchWebhookEffectsOptions & {
-    inbox: WebhookInboxStore<SinchWebhookEvent>;
+    managed?: DispatchInbox;
+    synthetic?: true;
+    inline?: boolean;
+    inbox?: WebhookInboxStore<SinchWebhookEvent>;
     limit?: number;
     streamId?: string;
   },
-) =>
-  drainWebhookInbox({
+) => {
+  const managed = dispatchInbox(options as DispatchIntake, "sinch");
+  if (managed)
+    return managed.drain(
+      "sinch",
+      (v, check) =>
+        applySinchWebhookEffects(options, v, check, managed.scope.tenant),
+      options.limit,
+    );
+  return drainWebhookInbox({
     provider: "sinch",
     ...(options.streamId === undefined ? {} : { streamId: options.streamId }),
     handler: async ({ payload }) => applySinchWebhookEffects(options, payload),
     ...(options.limit === undefined ? {} : { limit: options.limit }),
-    store: options.inbox,
+    store: options.inbox!,
   });
+};
 
 export const createSinchWebhookHandler = (
   options: CreateSinchWebhookIntakeOptions & {
@@ -611,7 +662,7 @@ export const createSinchWebhookHandler = (
             request.headers.get("x-sinch-webhook-signature-timestamp") ??
             undefined,
         },
-        rawBody: await request.text(),
+        rawBody: await readDispatchBody(request),
       });
       return Response.json(
         { disposition: result.disposition, eventId: result.event.eventId },
@@ -620,7 +671,7 @@ export const createSinchWebhookHandler = (
     } catch (error) {
       const status = error instanceof SinchWebhookError ? error.status : 500;
       return Response.json(
-        { error: error instanceof Error ? error.message : String(error) },
+        { error: "Webhook processing rejected" },
         { status },
       );
     }

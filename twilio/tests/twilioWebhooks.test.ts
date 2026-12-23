@@ -57,6 +57,7 @@ describe("Twilio webhook processing", () => {
   test("verifies and normalizes delivery status", async () => {
     const events: TwilioWebhookEvent[] = [];
     const process = createTwilioWebhookProcessor({
+      synthetic: true as const,
       resolveAccount: resolveAccount(),
       onEvent: (event) => {
         events.push(event);
@@ -86,6 +87,7 @@ describe("Twilio webhook processing", () => {
 
   test("accepts the previous auth token during rotation", async () => {
     const process = createTwilioWebhookProcessor({
+      synthetic: true as const,
       onEvent: () => {},
       resolveAccount: resolveAccount(ACCOUNT_SID, ["new-token", AUTH_TOKEN]),
       store: createMemoryTwilioLifecycleStore(),
@@ -106,6 +108,7 @@ describe("Twilio webhook processing", () => {
 
   test("accepts MM SIDs and reports the actual fallback transport", async () => {
     const process = createTwilioWebhookProcessor({
+      synthetic: true as const,
       onEvent: () => {},
       resolveAccount: resolveAccount(),
       store: createMemoryTwilioLifecycleStore(),
@@ -128,6 +131,7 @@ describe("Twilio webhook processing", () => {
   test("deduplicates retries and suppresses out-of-order callbacks", async () => {
     const events: TwilioWebhookEvent[] = [];
     const process = createTwilioWebhookProcessor({
+      synthetic: true as const,
       resolveAccount: resolveAccount(),
       onEvent: (event) => {
         events.push(event);
@@ -156,6 +160,7 @@ describe("Twilio webhook processing", () => {
     async (optOutType) => {
       const events: TwilioWebhookEvent[] = [];
       const process = createTwilioWebhookProcessor({
+        synthetic: true as const,
         resolveAccount: resolveAccount(),
         onEvent: (event) => {
           events.push(event);
@@ -190,6 +195,7 @@ describe("Twilio webhook processing", () => {
     });
     let failOnce = true;
     const process = createTwilioWebhookProcessor({
+      synthetic: true as const,
       consent: { ledger, resolveScopes: () => [scope] },
       resolveAccount: resolveAccount(),
       onEvent: () => {
@@ -222,6 +228,7 @@ describe("Twilio webhook processing", () => {
   test("normalizes ordinary inbound replies and media", async () => {
     const events: TwilioWebhookEvent[] = [];
     const process = createTwilioWebhookProcessor({
+      synthetic: true as const,
       resolveAccount: resolveAccount(ACCOUNT_SID, [AUTH_TOKEN], [SERVICE_SID]),
       onEvent: (event) => {
         events.push(event);
@@ -257,6 +264,7 @@ describe("Twilio webhook processing", () => {
 
   test("rejects callbacks from a different account", async () => {
     const handler = createTwilioWebhookHandler({
+      synthetic: true as const,
       resolveAccount: resolveAccount(`AC${"9".repeat(32)}`),
       onEvent: () => {},
       publicUrl: URL,
@@ -277,6 +285,7 @@ describe("Twilio webhook processing", () => {
 
   test("rejects forged callbacks before parsing", async () => {
     const handler = createTwilioWebhookHandler({
+      synthetic: true as const,
       resolveAccount: resolveAccount(),
       onEvent: () => {
         throw new Error("must not run");
@@ -300,6 +309,7 @@ describe("Twilio webhook processing", () => {
   test("uses the fixed public URL behind a trusted proxy", async () => {
     const internalUrl = "http://internal:3000/webhooks/twilio/messaging";
     const process = createTwilioWebhookProcessor({
+      synthetic: true as const,
       resolveAccount: resolveAccount(),
       onEvent: () => {},
       store: createMemoryTwilioLifecycleStore(),
@@ -320,6 +330,7 @@ describe("Twilio webhook processing", () => {
   test("returns 500 so Twilio can retry when the consumer fails", async () => {
     let attempts = 0;
     const handler = createTwilioWebhookHandler({
+      synthetic: true as const,
       resolveAccount: resolveAccount(),
       onEvent: () => {
         attempts += 1;
@@ -342,6 +353,7 @@ describe("Twilio webhook processing", () => {
     const delivered: string[] = [];
     let failSent = true;
     const process = createTwilioWebhookProcessor({
+      synthetic: true as const,
       resolveAccount: resolveAccount(),
       onEvent: (event) => {
         if (event.kind !== "delivery") return;
