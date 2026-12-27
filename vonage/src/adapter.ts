@@ -56,6 +56,8 @@ export type CreateVonageAdapterOptions = {
   client: VonageClientLike;
   defaultFrom?: Partial<Record<VonageTransport, string>>;
   idempotencyLeaseMs?: number;
+  /** A second record of keyed sends. Dispatch already keeps one for every
+   *  protected send, so most apps leave this out. */
   idempotencyStore?: IdempotentOperationStore<MessagingDispatchResult>;
   now?: () => number;
   resolveTenant?: (
@@ -440,11 +442,6 @@ export const createVonageAdapter = (
                   : { tenant: message.tenant }),
               },
             });
-      if (message.idempotencyKey !== undefined && claim === undefined) {
-        throw new VonageConfigurationError(
-          "idempotencyStore is required when idempotencyKey is set",
-        );
-      }
       if (claim?.disposition === "completed") return claim.result;
       if (claim?.disposition === "conflict") {
         throw new VonageIdempotencyConflictError(

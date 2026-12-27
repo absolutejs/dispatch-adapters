@@ -50,6 +50,8 @@ export type CreateTwilioAdapterOptions = {
   /** Optional normalized operational capabilities exposed through the adapter. */
   capabilities?: MessagingAdapter["capabilities"];
   client: TwilioClientLike;
+  /** A second record of keyed sends. Dispatch already keeps one for every
+   *  protected send, so most apps leave this out. */
   idempotencyStore?: TwilioIdempotencyStore;
   /** Twilio Messaging Service used for every message. */
   messagingServiceSid: string;
@@ -447,11 +449,6 @@ export const createTwilioAdapter = (
               scope,
               fingerprintTwilioPayload(params),
             );
-      if (scope !== undefined && claim === undefined) {
-        throw new TwilioConfigurationError(
-          "idempotencyStore is required when idempotencyKey is set",
-        );
-      }
       if (claim?.disposition === "completed") {
         if (claim.outcome.kind === "provider-error") {
           const error = new TwilioSendError(

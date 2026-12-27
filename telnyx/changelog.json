@@ -6,6 +6,27 @@
 			"changes": [
 				{
 					"kind": "fixed",
+					"summary": "A keyed send no longer needs an idempotencyStore: Dispatch already records every protected send"
+				},
+				{
+					"kind": "fixed",
+					"summary": "Each text is one request: Telnyx's client no longer repeats a failed one, which could send it up to three times"
+				},
+				{
+					"kind": "changed",
+					"summary": "Send, schedule and RCS send are called with request options as a second argument",
+					"symbols": [
+						"TelnyxClientLike"
+					]
+				}
+			],
+			"date": "2026-12-27",
+			"version": "0.7.2"
+		},
+		{
+			"changes": [
+				{
+					"kind": "fixed",
 					"summary": "Accepts @absolutejs/compliance 0.15"
 				}
 			],

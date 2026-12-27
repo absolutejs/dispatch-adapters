@@ -78,8 +78,8 @@ await dispatch.messaging({
 });
 ```
 
-Use a durable idempotency store for every retryable production send and a
-durable webhook inbox for callbacks. `createSinchWebhookHandler` requires a
+Dispatch records every protected send, so an `idempotencyStore` is optional. Use
+a durable webhook inbox for callbacks. `createSinchWebhookHandler` requires a
 trusted route-to-account resolver so the correct secret is selected before
 the raw body is parsed. Configure that URL as a registered Conversation API
 webhook in Sinch; the adapter intentionally does not emit a per-message

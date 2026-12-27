@@ -51,18 +51,29 @@ export type TelnyxMessageResponse = {
   data?: { id?: string; type?: string };
 };
 
+export type TelnyxRequestOptions = { maxRetries?: number };
+
+/** Telnyx's client repeats a failed request twice unless told not to, and
+ *  Telnyx has no key to recognise a repeat by: the text would go out again. */
+const ONE_ATTEMPT: TelnyxRequestOptions = { maxRetries: 0 };
+
 export type TelnyxClientLike = {
   messages: {
     cancelScheduled: (id: string) => Promise<unknown>;
     rcs: {
-      send: (params: TelnyxRcsMessageParams) => Promise<TelnyxMessageResponse>;
+      send: (
+        params: TelnyxRcsMessageParams,
+        options?: TelnyxRequestOptions,
+      ) => Promise<TelnyxMessageResponse>;
     };
     retrieve: (id: string) => Promise<unknown>;
     schedule: (
       params: TelnyxStandardMessageParams,
+      options?: TelnyxRequestOptions,
     ) => Promise<TelnyxMessageResponse>;
     send: (
       params: TelnyxStandardMessageParams,
+      options?: TelnyxRequestOptions,
     ) => Promise<TelnyxMessageResponse>;
   };
   messaging: {
@@ -99,6 +110,8 @@ export type CreateTelnyxAdapterOptions = {
   client: TelnyxClientLike;
   encoding?: "auto" | "gsm7" | "ucs2";
   idempotencyLeaseMs?: number;
+  /** A second record of keyed sends. Dispatch already keeps one for every
+   *  protected send, so most apps leave this out. */
   idempotencyStore?: IdempotentOperationStore<MessagingDispatchResult>;
   messagingProfileId: string;
   now?: () => number;
@@ -606,10 +619,6 @@ export const createTelnyxAdapter = (
                   : { tenant: message.tenant }),
               },
             });
-      if (message.idempotencyKey !== undefined && claim === undefined)
-        throw new TelnyxConfigurationError(
-          "idempotencyStore is required when idempotencyKey is set",
-        );
       if (claim?.disposition === "completed") return claim.result;
       if (claim?.disposition === "conflict")
         throw new TelnyxIdempotencyConflictError(
@@ -633,13 +642,18 @@ export const createTelnyxAdapter = (
       try {
         response =
           message.to.transport === "rcs"
-            ? await client.messages.rcs.send(params as TelnyxRcsMessageParams)
+            ? await client.messages.rcs.send(
+                params as TelnyxRcsMessageParams,
+                ONE_ATTEMPT,
+              )
             : message.sendAt === undefined
               ? await client.messages.send(
                   params as TelnyxStandardMessageParams,
+                  ONE_ATTEMPT,
                 )
               : await client.messages.schedule(
                   params as TelnyxStandardMessageParams,
+                  ONE_ATTEMPT,
                 );
       } catch (error) {
         if (claim?.disposition === "claimed") {
