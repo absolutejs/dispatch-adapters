@@ -50,7 +50,7 @@ export const manifest = defineManifest<CreateApnsAdapterOptions>()({
       }),
       title: "Apple Push Notification service",
       wiring: {
-        code: "createApnsAdapter({ bundleId: ${env.APNS_BUNDLE_ID}, keyId: ${env.APNS_KEY_ID}, privateKey: ${env.APNS_PRIVATE_KEY}, teamId: ${env.APNS_TEAM_ID}, ...${settings} })",
+        code: "createApnsAdapter({ bundleId: ${env.APNS_BUNDLE_ID} ?? '', keyId: ${env.APNS_KEY_ID} ?? '', privateKey: ${env.APNS_PRIVATE_KEY} ?? '', teamId: ${env.APNS_TEAM_ID} ?? '', ...${settings} })",
         imports: [
           { from: "@absolutejs/dispatch-apns", names: ["createApnsAdapter"] },
         ],
