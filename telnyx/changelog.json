@@ -6,6 +6,16 @@
 			"changes": [
 				{
 					"kind": "fixed",
+					"summary": "The setup Studio writes compiles in a strict project"
+				}
+			],
+			"date": "2026-12-27",
+			"version": "0.7.3"
+		},
+		{
+			"changes": [
+				{
+					"kind": "fixed",
 					"summary": "A keyed send no longer needs an idempotencyStore: Dispatch already records every protected send"
 				},
 				{

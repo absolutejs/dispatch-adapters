@@ -150,7 +150,7 @@
     },
     "sinch": {
       "name": "@absolutejs/dispatch-sinch",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "@absolutejs/reliability": "^0.2.2",
@@ -181,7 +181,7 @@
     },
     "smsboosting": {
       "name": "@absolutejs/dispatch-smsboosting",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "@absolutejs/reliability": "^0.2.2",
@@ -200,7 +200,7 @@
     },
     "telnyx": {
       "name": "@absolutejs/dispatch-telnyx",
-      "version": "0.7.1",
+      "version": "0.7.2",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "@absolutejs/reliability": "^0.2.2",
@@ -231,7 +231,7 @@
     },
     "twilio": {
       "name": "@absolutejs/dispatch-twilio",
-      "version": "0.10.1",
+      "version": "0.10.2",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -261,7 +261,7 @@
     },
     "vonage": {
       "name": "@absolutejs/dispatch-vonage",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "@absolutejs/reliability": "^0.2.2",

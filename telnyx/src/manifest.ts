@@ -66,7 +66,7 @@ export const manifest = defineManifest<CreateTelnyxAdapterOptions>()({
       }),
       title: "Telnyx",
       wiring: {
-        code: "createTelnyxAdapter({ accountId: ${env.TELNYX_ORGANIZATION_ID}, client: new Telnyx({ apiKey: ${env.TELNYX_API_KEY} }), ...${settings} })",
+        code: "createTelnyxAdapter({ accountId: ${env.TELNYX_ORGANIZATION_ID} ?? '', client: new Telnyx({ apiKey: ${env.TELNYX_API_KEY} ?? '' }), ...${settings} })",
         imports: [
           {
             from: "@absolutejs/dispatch-telnyx",
