@@ -85,7 +85,7 @@ export const manifest = defineManifest<CreateResendAdapterOptions>()({
         peers: [
           {
             name: "@absolutejs/execution",
-            range: ">=0.15.0 <0.16",
+            range: ">=0.15.0 <0.19",
             reason: "Credential-safe installed effect execution",
           },
           {
@@ -116,7 +116,7 @@ export const manifest = defineManifest<CreateResendAdapterOptions>()({
         peers: [
           {
             name: "@absolutejs/execution",
-            range: ">=0.15.0 <0.16",
+            range: ">=0.15.0 <0.19",
             reason: "Reference-gated provider query reconciliation",
           },
           {
