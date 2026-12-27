@@ -67,10 +67,6 @@ export type TelnyxClientLike = {
       ) => Promise<TelnyxMessageResponse>;
     };
     retrieve: (id: string) => Promise<unknown>;
-    schedule: (
-      params: TelnyxStandardMessageParams,
-      options?: TelnyxRequestOptions,
-    ) => Promise<TelnyxMessageResponse>;
     send: (
       params: TelnyxStandardMessageParams,
       options?: TelnyxRequestOptions,
@@ -646,15 +642,11 @@ export const createTelnyxAdapter = (
                 params as TelnyxRcsMessageParams,
                 ONE_ATTEMPT,
               )
-            : message.sendAt === undefined
-              ? await client.messages.send(
-                  params as TelnyxStandardMessageParams,
-                  ONE_ATTEMPT,
-                )
-              : await client.messages.schedule(
-                  params as TelnyxStandardMessageParams,
-                  ONE_ATTEMPT,
-                );
+            : // With send_at this schedules: telnyx 7.35 has no schedule().
+              await client.messages.send(
+                params as TelnyxStandardMessageParams,
+                ONE_ATTEMPT,
+              );
       } catch (error) {
         if (claim?.disposition === "claimed") {
           await store!

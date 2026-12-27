@@ -108,10 +108,15 @@ describe("Telnyx carrier registration manager", () => {
     const manager = createTelnyxComplianceManager(client);
     const submitted = await manager.submitA2P({
       brand: {
+        city: "Springfield",
         country: "US",
         displayName: "Acme",
         email: "ops@example.com",
         entityType: "PRIVATE_PROFIT",
+        phone: "+12025550100",
+        postalCode: "62701",
+        state: "IL",
+        street: "1 Sample Street",
         privacyPolicyUrl: "https://example.com/privacy",
         termsOfServiceUrl: "https://example.com/terms",
         vertical: "TECHNOLOGY",

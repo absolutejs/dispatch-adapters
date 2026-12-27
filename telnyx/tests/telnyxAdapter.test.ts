@@ -28,7 +28,6 @@ const text = (
 
 const mockClient = () => {
   const standard: TelnyxStandardMessageParams[] = [];
-  const scheduled: TelnyxStandardMessageParams[] = [];
   const rcs: TelnyxRcsMessageParams[] = [];
   let failure: Error | undefined;
   const client: TelnyxClientLike = {
@@ -42,11 +41,6 @@ const mockClient = () => {
         },
       },
       retrieve: async (id) => ({ data: { id, status: "scheduled" } }),
-      schedule: async (params) => {
-        scheduled.push(params);
-        if (failure !== undefined) throw failure;
-        return { data: { id: "scheduled-1", type: params.type } };
-      },
       send: async (params) => {
         standard.push(params);
         if (failure !== undefined) throw failure;
@@ -71,7 +65,6 @@ const mockClient = () => {
       failure = error;
     },
     rcs,
-    scheduled,
     standard,
   };
 };
@@ -259,7 +252,10 @@ describe("createTelnyxAdapter", () => {
     await target.send(
       text("later", { sendAt: new Date(now + 10 * 60_000).toISOString() }),
     );
-    expect(mock.scheduled).toHaveLength(1);
+    expect(mock.standard).toHaveLength(1);
+    expect(mock.standard[0]?.send_at).toBe(
+      new Date(now + 10 * 60_000).toISOString(),
+    );
     await expect(
       target.send(
         text("later", {
@@ -290,6 +286,31 @@ describe("createTelnyxAdapter", () => {
       ),
     ).rejects.toBeInstanceOf(TelnyxConfigurationError);
   });
+});
+
+test("schedules through the real Telnyx client, once", async () => {
+  const requests: { body: { send_at?: string }; path: string }[] = [];
+  const client = new Telnyx({
+    apiKey: "test",
+    fetch: async (url, init) => {
+      requests.push({
+        body: JSON.parse(String(init?.body)),
+        path: new URL(String(url)).pathname,
+      });
+
+      return Response.json({ data: { id: "scheduled-1", type: "SMS" } });
+    },
+  });
+  const now = Date.now();
+  const sendAt = new Date(now + 10 * 60_000).toISOString();
+  const result = await adapter(client, {
+    allowNativeScheduling: true,
+    now: () => now,
+  }).send(text("later", { sendAt }));
+  expect(result.id).toBe("scheduled-1");
+  expect(requests).toHaveLength(1);
+  expect(requests[0]?.path).toBe("/v2/messages");
+  expect(requests[0]?.body.send_at).toBe(sendAt);
 });
 
 test("scheduled manager inspects and cancels", async () => {

@@ -10,7 +10,7 @@
     },
     "apns": {
       "name": "@absolutejs/dispatch-apns",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -200,7 +200,7 @@
     },
     "telnyx": {
       "name": "@absolutejs/dispatch-telnyx",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "@absolutejs/reliability": "^0.2.2",
@@ -215,7 +215,7 @@
         "@types/pg": "8.20.3",
         "pg": "8.22.0",
         "prettier": "3.8.1",
-        "telnyx": "7.12.0",
+        "telnyx": "7.35.0",
         "typescript": "5.9.3",
       },
       "peerDependencies": {
@@ -231,7 +231,7 @@
     },
     "twilio": {
       "name": "@absolutejs/dispatch-twilio",
-      "version": "0.10.2",
+      "version": "0.10.3",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -650,7 +650,7 @@
 
     "standardwebhooks": ["standardwebhooks@1.0.0", "", { "dependencies": { "@stablelib/base64": "^1.0.0", "fast-sha256": "^1.3.0" } }, "sha512-BbHGOQK9olHPMvQNHWul6MYlrRTAOKn03rOe4A8O3CLWhNf4YHBqq2HJKKC+sfqpxiBY52pNeesD6jIiLDz8jg=="],
 
-    "telnyx": ["telnyx@7.12.0", "", { "dependencies": { "standardwebhooks": "^1.0.0" }, "peerDependencies": { "ws": "^8.18.0" }, "optionalPeers": ["ws"] }, "sha512-Oo11Id/HeAXVSLKTVtjLpQH+KF+nN8ombJ5AusWu3qn03YxrNN8FnPXiMYPZCSKH0fYphT/S/aYdiVs3bg0IZw=="],
+    "telnyx": ["telnyx@7.35.0", "", { "peerDependencies": { "ws": "^8.18.0" }, "optionalPeers": ["ws"] }, "sha512-Gg6c2RKpTxiL8+IZpGhrTQ9BEzQ9VDYll3dAl7iWcTdJiv8aX+2sEGIJJWDd5ps3bT/R4Cf/H+9K0PvPiW7dLA=="],
 
     "tr46": ["tr46@0.0.3", "", {}, "sha512-N3WMsuqV66lT30CrXNbEjx4GEwlow3v6rr4mCcv6prnfwhS01rkgyFdjPNBYd9br7LpXV1+Emh01fHnq2Gdgrw=="],
 

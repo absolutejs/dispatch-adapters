@@ -16,9 +16,6 @@ const failing = (error: unknown) =>
             throw error;
           },
         },
-        schedule: async () => {
-          throw error;
-        },
         send: async () => {
           throw error;
         },
