@@ -5,10 +5,20 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "Accepts @absolutejs/execution up to 0.18"
+				}
+			],
+			"date": "2026-12-27",
+			"version": "0.10.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "breaking",
 					"migration": {
-						"manual": true,
-						"instruction": "Upgrade Dispatch and configure verified recipient preferences before enqueue. Route authenticated STOP to durable destination blocks and review START independently."
+						"instruction": "Upgrade Dispatch and configure verified recipient preferences before enqueue. Route authenticated STOP to durable destination blocks and review START independently.",
+						"manual": true
 					},
 					"summary": "Require Dispatch 0.14 recipient permissions and current destination checks.",
 					"symbols": [
@@ -61,8 +71,8 @@
 				{
 					"kind": "breaking",
 					"migration": {
-						"manual": true,
-						"instruction": "Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. Pass protection as the first argument to createResendEffectAdapterDriver and preserve the Execution effect identity."
+						"instruction": "Stop writers, inventory and quarantine old keys. Supply protected Dispatch 0.11 grants and a fresh reviewed cutover prefix. Use createDispatcher or createPushLifecycle. Disable SDK retries and redirects and attest the route configuration per attempt. Pass protection as the first argument to createResendEffectAdapterDriver and preserve the Execution effect identity.",
+						"manual": true
 					},
 					"summary": "Require a one-use Dispatch permit for every outbound adapter send.",
 					"symbols": [
