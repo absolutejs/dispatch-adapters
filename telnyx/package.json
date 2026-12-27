@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-telnyx",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "Production Telnyx SMS, MMS, and RCS messaging for @absolutejs/dispatch with signed webhooks, consent-safe scheduling, registration workflows, and readiness checks.",
   "repository": {
     "type": "git",
@@ -67,7 +67,7 @@
     "@types/pg": "8.20.3",
     "pg": "8.22.0",
     "prettier": "3.8.1",
-    "telnyx": "7.12.0",
+    "telnyx": "7.35.0",
     "typescript": "5.9.3"
   },
   "exports": {

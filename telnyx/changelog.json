@@ -6,6 +6,26 @@
 			"changes": [
 				{
 					"kind": "fixed",
+					"summary": "Scheduled texts work with telnyx 7.35, which removed messages.schedule: they go through messages.send with a send time, as every 7.x release accepts",
+					"symbols": [
+						"createTelnyxAdapter"
+					]
+				},
+				{
+					"kind": "changed",
+					"summary": "TelnyxClientLike no longer asks for messages.schedule",
+					"symbols": [
+						"TelnyxClientLike"
+					]
+				}
+			],
+			"date": "2026-12-27",
+			"version": "0.7.4"
+		},
+		{
+			"changes": [
+				{
+					"kind": "fixed",
 					"summary": "The setup Studio writes compiles in a strict project"
 				}
 			],
