@@ -103,3 +103,67 @@ await assert.rejects(
 );
 assert.equal(checks, 4);
 assert.equal(sends, 1);
+
+// Dispatch puts a key on every protected send, so a text must go out without a
+// second store, and one text must be one request.
+const { Telnyx } = require("../telnyx/node_modules/telnyx");
+const texts = [];
+const answer = (body) => async () => {
+  texts.push(1);
+  return body;
+};
+const sid = "SM" + "2".repeat(32);
+const routes = {
+  telnyx: { messages: { send: answer({ data: { id: "one" } }) } },
+  twilio: {
+    messages: { create: answer({ sid, status: "queued", to: "", from: "" }) },
+  },
+  vonage: { messages: { send: answer({ messageUUID: "one" }) } },
+};
+const textThrough = async (name, client) => {
+  const mod = await import("../" + name + "/dist/index.js");
+  const factory = Object.keys(mod).find((k) => /^create.*Adapter$/.test(k));
+  return createDispatcher({
+    messaging: mod[factory]({ ...opts, client }),
+    onError: () => {},
+    protection: {
+      tenant: "test",
+      account: "offline",
+      cutover: "v11",
+      ledger: { durable: true, execute: (_, run) => run("fixture") },
+      approve: async (ctx) => ({
+        ...ctx,
+        authorizationId: "test",
+        expiresAt: Date.now() + 30000,
+      }),
+      authorize: async () => true,
+      preferences: { verify: async () => true },
+      retriesDisabled: async () => true,
+      verifyAcceptance: async (ctx, r) => ctx.provider === name && !!r.id,
+    },
+  }).messaging({
+    content: { kind: "text", text: "test" },
+    from: { address: "+12025550101", transport: "sms" },
+    idempotencyKey: "v11:text",
+    tenant: "test",
+    to: { address: "+12025550100", transport: "sms" },
+  });
+};
+for (const [name, client] of Object.entries(routes)) {
+  texts.length = 0;
+  const sent = await textThrough(name, client);
+  assert.ok(sent.id, name);
+  assert.equal(texts.length, 1, name);
+  console.log("Keyed text sent once without a second store", name);
+}
+let requests = 0;
+const unanswered = new Telnyx({
+  apiKey: "KEY_offline",
+  fetch: async () => {
+    requests++;
+    return new Response("{}", { status: 503 });
+  },
+});
+await assert.rejects(textThrough("telnyx", unanswered));
+assert.equal(requests, 1, "Telnyx's own client must not repeat a text");
+console.log("Telnyx makes one request per text");

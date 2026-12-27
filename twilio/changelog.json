@@ -6,6 +6,16 @@
 			"changes": [
 				{
 					"kind": "fixed",
+					"summary": "A keyed send no longer needs an idempotencyStore: Dispatch already records every protected send"
+				}
+			],
+			"date": "2026-12-27",
+			"version": "0.10.2"
+		},
+		{
+			"changes": [
+				{
+					"kind": "fixed",
 					"summary": "Accepts @absolutejs/compliance 0.15"
 				}
 			],

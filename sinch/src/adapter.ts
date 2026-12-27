@@ -72,6 +72,8 @@ export type CreateSinchAdapterOptions = {
   client: SinchConversationClientLike;
   defaultFrom?: Partial<Record<SinchTransport, string>>;
   idempotencyLeaseMs?: number;
+  /** A second record of keyed sends. Dispatch already keeps one for every
+   *  protected send, so most apps leave this out. */
   idempotencyStore?: IdempotentOperationStore<MessagingDispatchResult>;
   now?: () => number;
   projectId: string;
@@ -566,11 +568,6 @@ export const createSinchAdapter = (
                   : { tenant: message.tenant }),
               },
             });
-      if (message.idempotencyKey !== undefined && claim === undefined) {
-        throw new SinchConfigurationError(
-          "idempotencyStore is required when idempotencyKey is set",
-        );
-      }
       if (claim?.disposition === "completed") return claim.result;
       if (claim?.disposition === "conflict") {
         throw new SinchIdempotencyConflictError(

@@ -136,10 +136,9 @@ export function createSmsBoostingAdapter(
           },
         };
       };
-      if (message.idempotencyKey === undefined) return submit();
       const store = options.idempotencyStore;
-      if (!store)
-        throw new Error("Keyed SMSBoosting sends require an idempotency store");
+      // Dispatch keeps its own record of every protected send.
+      if (message.idempotencyKey === undefined || !store) return submit();
       const claim = await store.begin({
         scope: {
           namespace: "dispatch.send",
