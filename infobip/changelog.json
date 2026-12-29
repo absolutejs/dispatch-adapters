@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Review Infobip sender routes, operations requests, scoped webhook verification and managed drains with Doctor.",
+					"symbols": [
+						"createInfobipAdapter"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.5.3"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Map seen-only receipts to read without changing deduplication keys and accept epoch milliseconds on inbound callbacks.",
 					"symbols": [
