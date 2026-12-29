@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "Map seen-only receipts to read without changing deduplication keys and accept epoch milliseconds on inbound callbacks.",
+					"symbols": [
+						"createInfobipWebhookHandler"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.5.2"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Ship offline dispatch-infobip diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
 				}

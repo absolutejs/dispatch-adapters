@@ -486,15 +486,17 @@ const webhookEvents = (body: string): MessagingEvent[] => {
     const transport = transportFromChannel(item.channel);
     const from = addressOf(item.from);
     const to = addressOf(item.to ?? item.destination);
-    const occurredAt = Date.parse(
-      String(
-        item.doneAt ??
-          item.seenAt ??
-          item.receivedAt ??
-          item.receivedTimestamp ??
-          new Date().toISOString(),
-      ),
-    );
+    const time =
+      item.doneAt ?? item.seenAt ?? item.receivedAt ?? item.receivedTimestamp;
+    const occurredAt =
+      time == null
+        ? Date.now()
+        : typeof time === "number" ||
+            (typeof time === "string" && /^\d+$/.test(time))
+          ? Number(time)
+          : typeof time === "string"
+            ? Date.parse(time)
+            : NaN;
     if (!isDelivery && from)
       return [
         {
@@ -525,7 +527,14 @@ const webhookEvents = (body: string): MessagingEvent[] => {
         occurredAt,
         provider: "infobip",
         providerStatus,
-        status: eventStatus(providerStatus),
+        // Preserve the provider status and the existing durable event key.
+        status:
+          item.status === undefined &&
+          item.doneAt == null &&
+          item.seenAt != null &&
+          Number.isFinite(occurredAt)
+            ? "read"
+            : eventStatus(providerStatus),
       },
     ];
   });
@@ -582,21 +591,26 @@ export const createInfobipWebhookHandler =
             ? item.status.trim()
             : item.status !== undefined
               ? typeof item.status?.name === "string" && item.status.name.trim()
-              : item.seenAt || addressOf(item.from))
+              : item.seenAt != null || addressOf(item.from))
         )
           return new Response(null, { status: 400 });
         const [value] = webhookEvents(JSON.stringify(item));
-        if (!value || !Number.isSafeInteger(value.occurredAt) || !value.eventId)
+        if (
+          !value ||
+          !Number.isSafeInteger(value.occurredAt) ||
+          value.occurredAt < 0 ||
+          value.occurredAt > 8640000000000000 ||
+          !value.eventId
+        )
           return new Response(null, { status: 400 });
         rows.push({
           id: value.eventId,
           value,
-          receivedTime: !(
-            item.doneAt ??
-            item.seenAt ??
-            item.receivedAt ??
-            item.receivedTimestamp
-          ),
+          receivedTime:
+            (item.doneAt ??
+              item.seenAt ??
+              item.receivedAt ??
+              item.receivedTimestamp) == null,
         });
       }
       await managed.admit(
