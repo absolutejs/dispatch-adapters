@@ -309,10 +309,18 @@ export const createSinchRegistrationClient = (
       },
       list: async (projectId, campaignId) => {
         const numbers: string[] = [];
+        const visited = new Set<string>();
         let pageToken: string | undefined;
         do {
           const query = new URLSearchParams({ pageSize: "100" });
-          if (pageToken !== undefined) query.set("pageToken", pageToken);
+          if (pageToken !== undefined) {
+            if (visited.has(pageToken))
+              throw new Error(
+                "Sinch active numbers returned a repeated page token",
+              );
+            visited.add(pageToken);
+            query.set("pageToken", pageToken);
+          }
           const payload = asRecord(
             await json(
               numbersOrigin,
