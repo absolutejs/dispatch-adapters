@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Check FCM project routes, transport and credential selection, offline message targets and reserved receipt fields in Doctor.",
+					"symbols": [
+						"createFcmAdapter"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.5.3"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Reject empty topic names after removing the /topics/ prefix during offline and protected validation.",
 					"symbols": [
