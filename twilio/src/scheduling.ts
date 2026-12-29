@@ -57,9 +57,10 @@ const STATUSES = new Set<TwilioScheduledMessageStatus>([
 
 const normalize = (
   resource: TwilioScheduledMessageResource,
+  messageSid: string,
 ): TwilioScheduledMessageReport => {
   if (
-    !MESSAGE_SID.test(resource.sid) ||
+    resource.sid !== messageSid ||
     !STATUSES.has(resource.status as TwilioScheduledMessageStatus)
   ) {
     throw new TwilioConfigurationError(
@@ -110,10 +111,11 @@ export const createTwilioScheduledMessageManager = (
     assertSid(messageSid);
     return normalize(
       await client.messages(messageSid).update({ status: "canceled" }),
+      messageSid,
     );
   },
   inspect: async (messageSid: string) => {
     assertSid(messageSid);
-    return normalize(await client.messages(messageSid).fetch());
+    return normalize(await client.messages(messageSid).fetch(), messageSid);
   },
 });

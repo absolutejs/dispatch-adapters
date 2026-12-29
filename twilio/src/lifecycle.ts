@@ -260,6 +260,9 @@ const createUnwatchedMemoryTwilioLifecycleStore = (
       };
     },
     claimPending: async (limit = 100) => {
+      if (!Number.isInteger(limit) || limit < 1 || limit > 1_000) {
+        throw new TypeError("claimPending limit must be between 1 and 1000");
+      }
       const work: TwilioLifecycleWorkItem[] = [];
       for (const entry of [...events.values()].sort(
         (left, right) => left.event.occurredAt - right.event.occurredAt,
@@ -270,6 +273,22 @@ const createUnwatchedMemoryTwilioLifecycleStore = (
           (entry.claimToken !== undefined && (entry.claimedUntil ?? 0) > now())
         )
           continue;
+        const event = entry.event;
+        if (event.kind === "delivery") {
+          const previousStatus = statuses.get(event.messageId);
+          if (
+            previousStatus !== event.providerStatus &&
+            classifyTwilioStatusTransition(
+              previousStatus,
+              event.providerStatus,
+            ) === "stale"
+          ) {
+            entry.complete = true;
+            delete entry.claimToken;
+            delete entry.claimedUntil;
+            continue;
+          }
+        }
         const claimToken = `memory-claim-${nextClaim++}`;
         entry.claimToken = claimToken;
         entry.claimedUntil = now() + claimTtlMs;
