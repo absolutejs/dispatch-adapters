@@ -17,6 +17,9 @@ export type TelnyxReadinessClientLike = {
         retrieve: (agentId: string) => Promise<{
           data?: {
             id?: string;
+            agent_id?: string;
+            profile_id?: string | null;
+            enabled?: boolean;
             messaging_profile_id?: string;
             status?: string;
           };
@@ -97,7 +100,10 @@ export const inspectTelnyxMessagingReadiness = async (input: {
         detail: "RCS agent is attached to the configured Messaging Profile",
         id: "rcs-attached",
         status:
-          agent.data?.messaging_profile_id === input.messagingProfileId
+          (agent.data?.agent_id ?? agent.data?.id) === input.rcsAgentId &&
+          (agent.data?.profile_id ?? agent.data?.messaging_profile_id) ===
+            input.messagingProfileId &&
+          agent.data?.enabled !== false
             ? "pass"
             : "fail",
       },

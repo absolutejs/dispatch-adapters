@@ -38,8 +38,15 @@ export const createTelnyxScheduledMessageManager = (
   inspect: async (messageId: string): Promise<TelnyxScheduledMessageReport> => {
     const response = await client.messages.retrieve(messageId);
     const resource = resourceOf(response);
+    const recipients = Array.isArray(resource.to) ? resource.to : [];
+    const first = resourceOf(recipients[0]).status;
     const status =
-      typeof resource.status === "string" ? resource.status : "unknown";
+      typeof resource.status === "string"
+        ? resource.status
+        : typeof first === "string" &&
+            recipients.every((item) => resourceOf(item).status === first)
+          ? first
+          : "unknown";
     return {
       messageId: typeof resource.id === "string" ? resource.id : messageId,
       providerStatus: status,
