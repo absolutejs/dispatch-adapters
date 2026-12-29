@@ -91,3 +91,84 @@ test("authenticates raw webhook bytes, scopes by number and handles batched even
   expect(verifyWhatsAppChallenge(query, "abc")).toBe("1234");
   expect(verifyWhatsAppChallenge(query, "other")).toBeNull();
 });
+
+test("an empty schedule cannot fall through to an immediate send", async () => {
+  let calls = 0;
+  const adapter = createWhatsAppCloudAdapter({
+    accessToken: "token",
+    phoneNumberId: "123",
+    graphVersion: "v27.0",
+    fetch: Object.assign(
+      async () => {
+        calls++;
+        return Response.json({ messages: [{ id: "accepted" }] });
+      },
+      { preconnect: fetch.preconnect },
+    ),
+  });
+  await expect(
+    adapter.send({
+      sendAt: "",
+      to: { transport: "whatsapp", address: "+15555550123" },
+      content: { kind: "text", text: "test" },
+    }),
+  ).rejects.toThrow("Scheduling");
+  expect(calls).toBe(0);
+});
+test("blank provider IDs cannot confirm acceptance", async () => {
+  const adapter = createWhatsAppCloudAdapter({
+    accessToken: "token",
+    phoneNumberId: "123",
+    graphVersion: "v27.0",
+    fetch: Object.assign(
+      async () => Response.json({ messages: [{ id: "  " }] }),
+      { preconnect: fetch.preconnect },
+    ),
+  });
+  await expect(
+    adapter.send({
+      to: { transport: "whatsapp", address: "+15555550123" },
+      content: { kind: "text", text: "test" },
+    }),
+  ).rejects.toThrow("message ID");
+});
+for (const item of [
+  { id: " ", timestamp: "10" },
+  { id: 123, timestamp: "10" },
+  { id: "a", timestamp: "999999999999999999999" },
+  { id: "a", timestamp: "9".repeat(320) },
+]) {
+  test(
+    "reject malformed signed delivery " +
+      String(item.id) +
+      " timestamp length " +
+      item.timestamp.length,
+    () => {
+      const body = Buffer.from(
+        JSON.stringify({
+          object: "whatsapp_business_account",
+          entry: [
+            {
+              changes: [
+                {
+                  field: "messages",
+                  value: {
+                    metadata: { phone_number_id: "123" },
+                    statuses: [
+                      { ...item, status: "sent", recipient_id: "456" },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      );
+      const signature =
+        "sha256=" + createHmac("sha256", "secret").update(body).digest("hex");
+      expect(() =>
+        decodeWhatsAppWebhook(body, signature, "secret", "123"),
+      ).toThrow("message ID or timestamp");
+    },
+  );
+}

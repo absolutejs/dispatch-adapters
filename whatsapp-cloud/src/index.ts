@@ -139,7 +139,7 @@ export function createWhatsAppCloudAdapter(
           "Expected WhatsApp transport and configured sender phone number ID",
         );
       if (
-        message.sendAt ||
+        message.sendAt !== undefined ||
         message.fallbacks?.length ||
         message.privacy ||
         (!permit && message.idempotencyKey)
@@ -166,7 +166,7 @@ export function createWhatsAppCloudAdapter(
         throw new WhatsAppCloudError(response.status, error?.error?.code);
       }
       const id = (await response.json()).messages?.[0]?.id;
-      if (typeof id !== "string" || !id)
+      if (typeof id !== "string" || !id.trim())
         throw new Error("WhatsApp response missing message ID");
       return {
         provider,
