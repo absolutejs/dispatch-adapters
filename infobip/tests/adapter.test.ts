@@ -180,3 +180,82 @@ describe("Infobip adapter", () => {
     });
   });
 });
+
+const intake = () => {
+  const events: unknown[] = [];
+  const handler = createInfobipWebhookHandler({
+    managed: {
+      scope: {
+        tenant: "tenant",
+        provider: "infobip",
+        account: "account",
+        stream: "main",
+      },
+      admit: async (_provider, _account, rows) => {
+        events.push(...rows);
+        return rows.map(() => "accepted" as const);
+      },
+      drain: async () => 0,
+      pending: async () => [],
+      resolve: async () => {},
+    },
+    verify: () => "account",
+  });
+  return {
+    events,
+    post: (data: unknown) =>
+      handler(
+        new Request("https://example.test", {
+          method: "POST",
+          body: JSON.stringify(data),
+        }),
+      ),
+  };
+};
+test("seen-only receipts become read without changing their existing deduplication key", async () => {
+  const { events, post } = intake();
+  const seenAt = "2026-08-01T12:00:00Z";
+  expect(
+    (
+      await post({
+        results: [
+          { messageId: "seen", seenAt },
+          { messageId: "other", seenAt, status: "FAILED" },
+        ],
+      })
+    ).status,
+  ).toBe(202);
+  expect(events[0]).toMatchObject({
+    id: "seen:unknown:0",
+    value: { kind: "delivery", status: "read", occurredAt: Date.parse(seenAt) },
+  });
+  expect(events[1]).toMatchObject({ value: { status: "failed" } });
+});
+test("preserves numeric receivedTimestamp and rejects invalid batches atomically", async () => {
+  const { events, post } = intake();
+  const item = {
+    messageId: "in",
+    from: "sender",
+    receivedTimestamp: 1785585600000,
+    text: "hello",
+  };
+  expect(
+    (await post({ messages: [item, { ...item, receivedTimestamp: "bad" }] }))
+      .status,
+  ).toBe(400);
+  expect(events).toHaveLength(0);
+  expect((await post(item)).status).toBe(202);
+  expect(events[0]).toMatchObject({
+    receivedTime: false,
+    value: { kind: "inbound", occurredAt: item.receivedTimestamp },
+  });
+});
+
+test("a supplied zero timestamp is distinct from a missing event time", async () => {
+  const { events, post } = intake();
+  expect((await post({ messageId: "seen", seenAt: 0 })).status).toBe(202);
+  expect(events[0]).toMatchObject({
+    receivedTime: false,
+    value: { occurredAt: 0, status: "read" },
+  });
+});
