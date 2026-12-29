@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Review SMSBoosting protected sends, gateway operations, report verification and scoped drains in Doctor.",
+					"symbols": [
+						"createSmsBoostingAdapter"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.5.4"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Reject malformed gift balances before reporting SMSBoosting account readiness.",
 					"symbols": [
