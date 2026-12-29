@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "Preserve epoch milliseconds on delivery events and return 400 for invalid event times before admission.",
+					"symbols": [
+						"createAwsEndUserMessagingEventHandler"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.5.2"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Ship offline dispatch-aws-end-user-messaging diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
 				}
