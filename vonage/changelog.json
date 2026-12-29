@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "Reject approvals for unrelated Vonage registration IDs and zero-prefixed numbers for linking and RCS lookup.",
+					"symbols": [
+						"createVonageRegistrationManager"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.6.3"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Ship offline dispatch-vonage diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
 				}

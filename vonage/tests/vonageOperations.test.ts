@@ -137,3 +137,54 @@ describe("Vonage operational capabilities", () => {
     ).resolves.toEqual({ features: [], reachable: false });
   });
 });
+
+describe("registration identity and number normalization", () => {
+  const resource = (id: string) => ({ id, status: "approved" });
+  const manager = createVonageRegistrationManager({
+    brands: {
+      create: async () => resource("brand"),
+      retrieve: async () => resource("brand"),
+    },
+    campaigns: {
+      create: async () => resource("campaign"),
+      retrieve: async () => resource("campaign"),
+    },
+    numbers: {
+      linkToCampaign: async () => resource("number"),
+      listForCampaign: async () => ["12025550199"],
+    },
+  });
+  for (const key of ["brandId", "campaignId"]) {
+    test("does not approve an unrelated " + key, async () => {
+      const report = await manager.inspect({
+        brandId: "brand",
+        campaignId: "campaign",
+        [key]: "different",
+      });
+      expect(report.ready).toBe(false);
+      expect(
+        report.checks.find(
+          (x) =>
+            x.id ===
+            (key === "brandId" ? "brand-approved" : "campaign-approved"),
+        )?.status,
+      ).toBe("fail");
+    });
+  }
+  test("rejects international dial prefixes before linking", async () => {
+    await expect(
+      manager.linkNumber("brand", "campaign", {
+        country: "US",
+        number: "0012025550199",
+      }),
+    ).rejects.toThrow("E.164");
+  });
+  test("rejects a zero country prefix before RCS lookup", async () => {
+    const capabilities = createVonageRcsCapabilityManager({
+      getDeviceCapabilities: async () => ({ features: [] }),
+    });
+    await expect(capabilities.inspect("agent", "+0123456789")).rejects.toThrow(
+      "E.164",
+    );
+  });
+});

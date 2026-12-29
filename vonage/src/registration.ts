@@ -70,7 +70,7 @@ const required = (value: string, name: string) => {
 
 const carrierNumber = (value: string) => {
   const number = value.replace(/^\+/, "");
-  if (!/^\d{7,15}$/.test(number)) {
+  if (!/^[1-9]\d{6,14}$/.test(number)) {
     throw new Error("number must contain 7-15 E.164 digits without 00");
   }
   return number;
@@ -140,12 +140,18 @@ export const createVonageRegistrationManager = (
         {
           detail: "10DLC brand is approved",
           id: "brand-approved",
-          status: normalized(brand.status),
+          status:
+            brand.id === target.brandId
+              ? normalized(brand.status)
+              : ("fail" as const),
         },
         {
           detail: "10DLC campaign is approved by carriers",
           id: "campaign-approved",
-          status: normalized(campaign.status),
+          status:
+            campaign.id === target.campaignId
+              ? normalized(campaign.status)
+              : ("fail" as const),
         },
         {
           detail: "At least one sending number is linked when required",
@@ -158,7 +164,12 @@ export const createVonageRegistrationManager = (
       ];
       return {
         checks,
-        diagnostics: [...(brand.reasons ?? []), ...(campaign.reasons ?? [])],
+        diagnostics: [
+          ...(brand.id === target.brandId ? (brand.reasons ?? []) : []),
+          ...(campaign.id === target.campaignId
+            ? (campaign.reasons ?? [])
+            : []),
+        ],
         ready: checks.every(({ status }) => status === "pass"),
       };
     },

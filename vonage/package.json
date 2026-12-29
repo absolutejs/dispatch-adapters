@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-vonage",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Production Vonage Messages API adapter for AbsoluteJS with multichannel failover, signed durable webhooks, consent, readiness, and 10DLC inspection.",
   "repository": {
     "type": "git",

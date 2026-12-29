@@ -34,7 +34,7 @@ export const createVonageRcsCapabilityManager = (
   ): Promise<VonageRcsCapabilities> => {
     if (agentId.trim().length === 0) throw new Error("agentId is required");
     const number = phoneNumber.replace(/^\+/, "");
-    if (!/^\d{7,15}$/.test(number)) {
+    if (!/^[1-9]\d{6,14}$/.test(number)) {
       throw new Error("phoneNumber must contain 7-15 E.164 digits");
     }
     const result = await client.getDeviceCapabilities(agentId, number);
