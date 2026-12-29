@@ -197,7 +197,7 @@ export const createPostmarkAdapter = (
     send: async (message: EmailMessage) => {
       const permit = consumeDispatchPermit(message, "postmark");
       const From = message.from ?? options.defaultFrom;
-      if (From === undefined || From.length === 0) {
+      if (From === undefined || From.trim().length === 0) {
         throw new Error(
           "[dispatch-postmark] no `From` address — Postmark requires one. " +
             "Pass `message.from` per send, or `createPostmarkAdapter({ defaultFrom })`.",
