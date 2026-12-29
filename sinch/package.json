@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-sinch",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "Production Sinch Conversation API adapter for AbsoluteJS with multichannel fallback, signed durable webhooks, consent, readiness, and 10DLC workflows.",
   "repository": {
     "type": "git",
