@@ -174,6 +174,8 @@ type ResendEmailBase = {
   from: string;
   to: string | string[];
   subject: string;
+  replyTo?: string | string[];
+  /** Compatibility alias for existing injected clients. The SDK reads replyTo. */
   reply_to?: string | string[];
   cc?: string | string[];
   bcc?: string | string[];
@@ -256,7 +258,7 @@ export const createResendAdapter = (
     send: async (message: EmailMessage) => {
       const permit = consumeDispatchPermit(message, "resend");
       const from = message.from ?? options.defaultFrom;
-      if (from === undefined || from.length === 0) {
+      if (from === undefined || from.trim().length === 0) {
         throw new Error(
           "[dispatch-resend] no `from` address — Resend requires one. " +
             "Pass `message.from` per send, or `createResendAdapter({ defaultFrom })`.",
@@ -286,7 +288,7 @@ export const createResendAdapter = (
           to: typeof message.to === "string" ? message.to : [...message.to],
           subject: message.subject,
           ...(message.replyTo !== undefined
-            ? { reply_to: message.replyTo }
+            ? { replyTo: message.replyTo, reply_to: message.replyTo }
             : {}),
           ...(arrayOrUndefined(message.cc) !== undefined
             ? { cc: arrayOrUndefined(message.cc) }
