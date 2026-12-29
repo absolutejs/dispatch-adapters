@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   checkTelnyxMessagingReadiness,
+  createTelnyxScheduledMessageManager,
   createTelnyxComplianceManager,
   inspectTelnyxMessagingReadiness,
   type TelnyxComplianceClientLike,
@@ -187,3 +188,75 @@ describe("Telnyx carrier registration manager", () => {
     ).resolves.toMatchObject({ businessRegistrationNumber: "12-3456789" });
   });
 });
+
+test("invalid campaign evidence creates no brand", async () => {
+  let brands = 0;
+  const manager = createTelnyxComplianceManager({
+    messaging10dlc: {
+      brand: {
+        create: async () => {
+          brands++;
+          return { brandId: "b" };
+        },
+      },
+    },
+  } as never);
+  const urls = {
+    privacyPolicyUrl: "https://example.test/privacy",
+    termsOfServiceUrl: "https://example.test/terms",
+  };
+  await expect(
+    manager.submitA2P({
+      brand: urls,
+      campaign: { ...urls, messageFlow: "  " },
+    } as never),
+  ).rejects.toThrow("messageFlow");
+  expect(brands).toBe(0);
+});
+test("scheduling reads per-recipient SDK status and avoids claiming a mixed result", async () => {
+  const manager = createTelnyxScheduledMessageManager({
+    messages: {
+      retrieve: async (id: string) => ({
+        data: { id, to: id.split(",").map((status) => ({ status })) },
+      }),
+    },
+  } as never);
+  expect((await manager.inspect("delivered")).state).toBe("sent");
+  expect((await manager.inspect("delivery_failed")).state).toBe("failed");
+  expect((await manager.inspect("delivered,delivery_failed")).state).toBe(
+    "pending",
+  );
+});
+for (const [agent, ready] of [
+  [{ id: "other", messaging_profile_id: PROFILE }, false],
+  [{ agent_id: "expected", profile_id: PROFILE, enabled: true }, true],
+  [{ agent_id: "expected", profile_id: PROFILE, enabled: false }, false],
+] as const)
+  test(
+    "RCS readiness checks the correct enabled agent " + JSON.stringify(agent),
+    async () => {
+      const result = await inspectTelnyxMessagingReadiness({
+        messagingProfileId: PROFILE,
+        webhookUrl: WEBHOOK,
+        rcsAgentId: "expected",
+        assertions: {
+          carrierRegistrationApproved: true,
+          consentPolicyInstalled: true,
+          durableInboxInstalled: true,
+          optOutWorkflowTested: true,
+          rcsAgentApproved: true,
+        },
+        client: {
+          messagingProfiles: {
+            retrieve: async () => ({
+              data: { id: PROFILE, enabled: true, webhook_url: WEBHOOK },
+            }),
+          },
+          messaging: {
+            rcs: { agents: { retrieve: async () => ({ data: agent }) } },
+          },
+        },
+      });
+      expect(result.ready).toBe(ready);
+    },
+  );

@@ -5,6 +5,33 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "Match the enabled RCS agent to the requested ID and profile using SDK and legacy fields.",
+					"symbols": [
+						"TelnyxReadinessClientLike"
+					]
+				},
+				{
+					"kind": "fixed",
+					"summary": "Read recipient status in scheduled retrievals and leave mixed outcomes pending.",
+					"symbols": [
+						"createTelnyxScheduledMessageManager"
+					]
+				},
+				{
+					"kind": "fixed",
+					"summary": "Validate campaign evidence before creating a brand.",
+					"symbols": [
+						"createTelnyxComplianceManager"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.7.6"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Ship offline dispatch-telnyx diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
 				}

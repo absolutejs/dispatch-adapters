@@ -174,10 +174,6 @@ export const createTelnyxComplianceManager = (
         termsOfServiceUrl: _brandTerms,
         ...brandInput
       } = input.brand;
-      const brand = await client.messaging10dlc.brand.create(brandInput);
-      const brandId = String(row(brand).brandId ?? row(brand).id ?? "");
-      if (!nonEmpty(brandId))
-        throw new Error("Telnyx did not return a brand id");
       const {
         privacyPolicyUrl: _campaignPrivacy,
         termsOfServiceUrl: _campaignTerms,
@@ -187,6 +183,10 @@ export const createTelnyxComplianceManager = (
         throw new TypeError(
           "campaign.messageFlow must describe the opt-in workflow",
         );
+      const brand = await client.messaging10dlc.brand.create(brandInput);
+      const brandId = String(row(brand).brandId ?? row(brand).id ?? "");
+      if (!nonEmpty(brandId))
+        throw new Error("Telnyx did not return a brand id");
       const campaign = await client.messaging10dlc.campaignBuilder.submit({
         ...campaignInput,
         brandId,
