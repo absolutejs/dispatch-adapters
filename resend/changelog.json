@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Review protected and verified Resend clients, Execution bindings, reconciliation and webhook evidence in Doctor.",
+					"symbols": [
+						"createResendAdapter"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.10.4"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Pass replyTo through the Resend SDK while retaining the injected client alias and reject whitespace-only senders.",
 					"symbols": [
