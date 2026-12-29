@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Review sender configuration, signed inbox routing, carrier registration, message controls and readiness with Doctor.",
+					"symbols": [
+						"createVonageAdapter"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.6.4"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Reject approvals for unrelated Vonage registration IDs and zero-prefixed numbers for linking and RCS lookup.",
 					"symbols": [
