@@ -189,3 +189,41 @@ describe("AWS End User Messaging adapter", () => {
     });
   });
 });
+
+for (const timestamp of [1785585600000, "1785585600000", "invalid"]) {
+  test(
+    "preserves epoch milliseconds and rejects malformed event time: " +
+      typeof timestamp +
+      " " +
+      timestamp,
+    async () => {
+      const inbox = createMemoryWebhookInboxStore<string>();
+      const handler = createAwsEndUserMessagingEventHandler({
+        synthetic: true,
+        inbox,
+        verify: () => true,
+      });
+      const response = await handler(
+        new Request("https://example.test", {
+          method: "POST",
+          body: JSON.stringify({
+            id: "event",
+            detail: { messageId: "message", timestamp },
+          }),
+        }),
+      );
+      const times: number[] = [];
+      const count = await drainAwsEndUserMessagingEventInbox({
+        synthetic: true,
+        inbox,
+        onEvent: (event) => {
+          times.push(event.occurredAt);
+        },
+      });
+      const valid = timestamp !== "invalid";
+      expect(response.status).toBe(valid ? 202 : 400);
+      expect(count).toBe(valid ? 1 : 0);
+      expect(times).toEqual(valid ? [1785585600000] : []);
+    },
+  );
+}

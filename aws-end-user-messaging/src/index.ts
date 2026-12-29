@@ -519,6 +519,21 @@ const deliveryStatus = (value: string): MessagingDeliveryEvent["status"] => {
   return "unknown";
 };
 
+const eventTime = (value: unknown) => {
+  if (value == null) return Date.now();
+  const ms =
+    typeof value === "number"
+      ? value
+      : typeof value !== "string"
+        ? NaN
+        : /^\d+$/.test(value)
+          ? Number(value)
+          : Date.parse(value);
+  if (!Number.isSafeInteger(ms) || ms < 0 || ms > 8640000000000000)
+    throw new Error("[dispatch-aws-end-user-messaging] invalid event time");
+  return ms;
+};
+
 const parseAwsEndUserMessagingEvent = (
   body: string,
 ): MessagingDeliveryEvent => {
@@ -540,8 +555,8 @@ const parseAwsEndUserMessagingEvent = (
     eventId: String(payload.id ?? `${messageId}:${providerStatus}`),
     kind: "delivery",
     messageId,
-    occurredAt: Date.parse(
-      String(payload.time ?? detail.timestamp ?? new Date().toISOString()),
+    occurredAt: eventTime(
+      payload.time ?? detail.timestamp ?? payload.timestamp,
     ),
     provider: "aws-end-user-messaging",
     providerStatus,
@@ -590,7 +605,8 @@ export const createAwsEndUserMessagingEventHandler =
           {
             id: event.eventId,
             value: event,
-            receivedTime: !(raw.time ?? raw.detail?.timestamp ?? raw.timestamp),
+            receivedTime:
+              (raw.time ?? raw.detail?.timestamp ?? raw.timestamp) == null,
           },
         ],
         options.inline ? options.onEvent : undefined,
