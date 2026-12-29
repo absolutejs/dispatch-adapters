@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-aws-end-user-messaging",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "AWS End User Messaging SMS, MMS, RCS, Notify, and WhatsApp adapter for @absolutejs/dispatch.",
   "repository": {
     "type": "git",
@@ -67,14 +67,16 @@
       "import": "./dist/manifest.js",
       "default": "./dist/manifest.js"
     },
-    "./manifest.json": "./dist/manifest.json"
+    "./manifest.json": "./dist/manifest.json",
+    "./diagnostics": "./diagnostics.mjs"
   },
   "files": [
     "CHANGELOG.md",
     "LICENSE",
     "README.md",
     "changelog.json",
-    "dist"
+    "dist",
+    "diagnostics.mjs"
   ],
   "absolutejs": {
     "manifestContract": 2,
@@ -102,6 +104,8 @@
           }
         }
       ]
-    }
+    },
+    "doctorContract": 1,
+    "doctorHostChecks": true
   }
 }

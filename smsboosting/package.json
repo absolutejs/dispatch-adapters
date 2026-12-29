@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-smsboosting",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "SMSBoosting provider adapter for AbsoluteJS Dispatch.",
   "repository": {
     "type": "git",
@@ -62,14 +62,16 @@
       "import": "./dist/manifest.js",
       "default": "./dist/manifest.js"
     },
-    "./manifest.json": "./dist/manifest.json"
+    "./manifest.json": "./dist/manifest.json",
+    "./diagnostics": "./diagnostics.mjs"
   },
   "files": [
     "CHANGELOG.md",
     "LICENSE",
     "README.md",
     "changelog.json",
-    "dist"
+    "dist",
+    "diagnostics.mjs"
   ],
   "absolutejs": {
     "manifestContract": 2,
@@ -97,6 +99,8 @@
           ]
         }
       ]
-    }
+    },
+    "doctorContract": 1,
+    "doctorHostChecks": true
   }
 }
