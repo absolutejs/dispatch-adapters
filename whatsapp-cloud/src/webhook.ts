@@ -65,13 +65,20 @@ export function decodeWhatsAppWebhook(
     address,
   });
   const base = (id: string, timestamp: string) => {
-    if (!id || !/^\d+$/.test(timestamp))
+    const occurredAt = Number(timestamp) * 1000;
+    if (
+      typeof id !== "string" ||
+      !id.trim() ||
+      !/^\d+$/.test(timestamp) ||
+      !Number.isSafeInteger(occurredAt) ||
+      occurredAt > 8_640_000_000_000_000
+    )
       throw new Error("Invalid WhatsApp webhook message ID or timestamp");
     return {
       provider: "whatsapp-cloud",
       providerAccountId: phoneNumberId,
       messageId: id,
-      occurredAt: Number(timestamp) * 1000,
+      occurredAt,
       actualTransport: "whatsapp" as const,
     };
   };
