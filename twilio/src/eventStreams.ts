@@ -106,6 +106,9 @@ const createUnwatchedMemoryTwilioEventStreamStore = (
       return { claimToken: claim(entry), disposition: "accepted" };
     },
     claimPending: async (limit = 100) => {
+      if (!Number.isInteger(limit) || limit < 1 || limit > 1_000) {
+        throw new TypeError("claimPending limit must be between 1 and 1000");
+      }
       const work: TwilioEventStreamWorkItem[] = [];
       for (const entry of [...entries.values()].sort(
         (left, right) =>

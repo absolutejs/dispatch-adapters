@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "Skip superseded memory delivery retries, bound recovery batches and reject unrelated scheduled message responses.",
+					"symbols": [
+						"createTwilioScheduledMessageManager"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.10.5"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Ship offline dispatch-twilio diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
 				}
