@@ -297,6 +297,7 @@ export function validateFcmMessage(message: PushMessage) {
     apple = objectMetadata(message.metadata, "apns");
   if (
     !message.to.trim() ||
+    (type === "topic" && !targetFor(message).topic?.trim()) ||
     !["token", "topic", "condition"].includes(String(type)) ||
     typeof type !== "string" ||
     message.metadata?.validateOnly !== undefined ||

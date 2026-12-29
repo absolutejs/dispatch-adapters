@@ -1,7 +1,7 @@
 import "../../tests/offline";
 import { createDispatcher } from "@absolutejs/dispatch";
 import { describe, expect, test } from "bun:test";
-import { createFcmAdapter } from "../src";
+import { createFcmAdapter, validateFcmMessage } from "../src";
 
 const auth = {
   getClient: async () => ({
@@ -106,4 +106,17 @@ describe("FCM push adapter", () => {
       status: 400,
     });
   });
+});
+
+test("validates the normalized topic before dispatch", () => {
+  const topic = (to: string) =>
+    validateFcmMessage({
+      to,
+      body: "notice",
+      metadata: { targetType: "topic" },
+    });
+  expect(topic("/topics/operations")).toBe(true);
+  expect(topic("operations")).toBe(true);
+  expect(() => topic("/topics/")).toThrow("Invalid FCM push");
+  expect(() => topic("/topics/   ")).toThrow("Invalid FCM push");
 });
