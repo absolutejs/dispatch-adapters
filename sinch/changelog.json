@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Check Sinch Conversation routes, carrier registration, webhook processing, launch readiness and cached health in Doctor.",
+					"symbols": [
+						"createSinchAdapter"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.7.4"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Stop cycling active number pagination before requesting the same page token again.",
 					"symbols": [
