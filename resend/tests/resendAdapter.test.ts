@@ -542,3 +542,37 @@ describe("verifyResendEffectWebhook", () => {
     ).toThrow();
   });
 });
+
+test("the real SDK serializes the reply address before transport", async () => {
+  const client = new Resend("re_offline");
+  let sent: unknown;
+  Object.defineProperty(client, "post", {
+    value: async (_path: string, body: unknown) => {
+      sent = body;
+      return { data: { id: "fixture" } };
+    },
+  });
+  const adapter = createResendAdapter({ client });
+  await adapter.send({
+    from: "a@example.test",
+    to: "b@example.test",
+    subject: "hello",
+    text: "notice",
+    replyTo: "reply@example.test",
+  });
+  expect(sent).toMatchObject({ reply_to: "reply@example.test" });
+});
+
+test("blank sender overrides and defaults never reach Resend", async () => {
+  const mock = makeMockResend();
+  const adapter = createResendAdapter({
+    client: mock.client,
+    defaultFrom: " ",
+  });
+  const message = { to: "b@example.test", subject: "hello", text: "notice" };
+  await expect(adapter.send(message)).rejects.toThrow("no `from` address");
+  await expect(adapter.send({ ...message, from: "  " })).rejects.toThrow(
+    "no `from` address",
+  );
+  expect(mock.calls).toHaveLength(0);
+});

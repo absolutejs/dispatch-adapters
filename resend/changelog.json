@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "Pass replyTo through the Resend SDK while retaining the injected client alias and reject whitespace-only senders.",
+					"symbols": [
+						"createResendAdapter"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.10.3"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Ship offline dispatch-resend diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
 				}
