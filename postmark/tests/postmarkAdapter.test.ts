@@ -322,3 +322,22 @@ describe("what a Postmark failure means for health", () => {
     expect(await sendTo(failingWith(offline))).toBe(offline);
   });
 });
+
+test("rejects blank sender overrides and defaults before contacting the client", async () => {
+  const { client, calls } = makeMockPostmark();
+  const message = {
+    to: "recipient@example.test",
+    subject: "test",
+    text: "hello",
+  };
+  for (const [defaultFrom, from] of [
+    ["   ", undefined],
+    ["sender@example.test", "  "],
+  ] as const) {
+    const adapter = createPostmarkAdapter({ client, defaultFrom });
+    await expect(
+      adapter.send({ ...message, ...(from === undefined ? {} : { from }) }),
+    ).rejects.toThrow("no `From` address");
+  }
+  expect(calls).toHaveLength(0);
+});
