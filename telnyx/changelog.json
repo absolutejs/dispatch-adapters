@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Review Telnyx profiles, RCS clients, carrier evidence, scheduling, readiness and webhook processing with Doctor.",
+					"symbols": [
+						"createTelnyxAdapter"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.7.7"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Match the enabled RCS agent to the requested ID and profile using SDK and legacy fields.",
 					"symbols": [
