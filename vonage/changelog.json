@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Ship offline dispatch-vonage diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.6.2"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "A keyed send no longer needs an idempotencyStore: Dispatch already records every protected send"
 				}

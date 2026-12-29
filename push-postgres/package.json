@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-push-postgres",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Durable PostgreSQL device registry and fenced fanout claims for @absolutejs/dispatch push lifecycle.",
   "repository": {
     "type": "git",
@@ -64,14 +64,16 @@
       "import": "./dist/manifest.js",
       "default": "./dist/manifest.js"
     },
-    "./manifest.json": "./dist/manifest.json"
+    "./manifest.json": "./dist/manifest.json",
+    "./diagnostics": "./diagnostics.mjs"
   },
   "files": [
     "CHANGELOG.md",
     "LICENSE",
     "README.md",
     "changelog.json",
-    "dist"
+    "dist",
+    "diagnostics.mjs"
   ],
   "absolutejs": {
     "manifestContract": 2,
@@ -90,6 +92,8 @@
           "argument": "client"
         }
       ]
-    }
+    },
+    "doctorContract": 1,
+    "doctorHostChecks": true
   }
 }
