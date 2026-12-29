@@ -317,3 +317,26 @@ describe("Sinch operational capabilities", () => {
     ).toHaveLength(1);
   });
 });
+
+test("active number pagination stops before requesting a repeated cursor", async () => {
+  const cursors: string[] = [];
+  const client = createSinchRegistrationClient({
+    keyId: "test",
+    keySecret: "test",
+    fetch: async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/oauth2/token")
+        return Response.json({ access_token: "test" });
+      cursors.push(url.searchParams.get("pageToken") ?? "first");
+      if (cursors.length > 3) throw Error("unexpected extra request");
+      return Response.json({
+        activeNumbers: [],
+        nextPageToken: cursors.length === 2 ? "second" : "first-page-token",
+      });
+    },
+  });
+  await expect(client.numbers.list("test", "campaign")).rejects.toThrow(
+    "repeated page token",
+  );
+  expect(cursors).toEqual(["first", "first-page-token", "second"]);
+});
