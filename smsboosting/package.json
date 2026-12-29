@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/dispatch-smsboosting",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "SMSBoosting provider adapter for AbsoluteJS Dispatch.",
   "repository": {
     "type": "git",

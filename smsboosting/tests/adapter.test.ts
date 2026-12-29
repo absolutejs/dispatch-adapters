@@ -202,3 +202,15 @@ test("batch preserves partial acceptance and refuses ambiguous recipient mapping
     createSmsBoostingClient(other.config).send(messages[0]!),
   ).rejects.toThrow("recipient");
 });
+
+test("readiness rejects malformed gift credit instead of coercing it to a positive balance", async () => {
+  const inspect = (gift: unknown) =>
+    createSmsBoostingAdapter(fixture({ status: 0, balance: "0", gift }).config)
+      .capabilities!.readiness!.inspect!();
+  expect((await inspect("0.01")).ready).toBe(true);
+  expect((await inspect(undefined)).ready).toBe(false);
+  await expect(inspect([1])).rejects.toThrow("Invalid SMSBoosting balance");
+  await expect(inspect("Infinity")).rejects.toThrow(
+    "Invalid SMSBoosting balance",
+  );
+});

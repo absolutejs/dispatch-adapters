@@ -244,10 +244,11 @@ export function createSmsBoostingClient(options: SmsBoostingConnection) {
       const data = await request("getbalance", "GET", {});
       const balance = data.balance ?? data.Balance,
         gift = data.gift ?? data.Gift;
-      if (
-        !["number", "string"].includes(typeof balance) ||
-        !/^\d+(\.\d+)?$/.test(String(balance))
-      )
+      const validCredit = (value: unknown) =>
+        (typeof value === "number" || typeof value === "string") &&
+        /^\d+(\.\d+)?$/.test(String(value)) &&
+        Number.isFinite(Number(value));
+      if (!validCredit(balance) || (gift !== undefined && !validCredit(gift)))
         throw new Error("Invalid SMSBoosting balance");
       return {
         balance: String(balance),
