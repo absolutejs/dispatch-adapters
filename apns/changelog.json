@@ -6,6 +6,19 @@
 			"changes": [
 				{
 					"kind": "added",
+					"summary": "Review Apple route identifiers, fixture transports, token timestamps and direct sends with Doctor.",
+					"symbols": [
+						"createApnsAdapter"
+					]
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.5.3"
+		},
+		{
+			"changes": [
+				{
+					"kind": "added",
 					"summary": "Ship offline dispatch-apns diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
 				}
 			],
